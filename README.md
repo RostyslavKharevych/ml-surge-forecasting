@@ -62,7 +62,9 @@ ml-surge-forecasting/
     ├── GUIDE.md                  # Step-by-step execution walkthrough
     ├── barclays_scraper.md       # Barclays crawler manual & audit notes
     ├── merge-pipeline-summary.md # Event-ridership merge decisions
-    └── modeling-preparation.md   # Modeling results, reproduction & backend handoff
+    ├── modeling-preparation.md   # Modeling results, reproduction & backend handoff
+    ├── backend-preparation.md    # Backend API decisions & rationale
+    └── backend-guide.md          # How the API works, how to run it, frontend handoff
 ```
 
 ---
@@ -152,7 +154,7 @@ for July–December 2025. The eight 15-minute buckets are labelled by start time
 uvicorn src.api:app --reload
 ```
 
-Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`).
+Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`). See [backend-guide.md](docs/backend-guide.md) for how it works and the frontend handoff.
 
 ---
 
