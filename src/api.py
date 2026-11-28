@@ -6,16 +6,15 @@ from datetime import date
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-from src.config import DATA_DIR
+from src.config import ARTIFACTS_DIR
 from src.features.modeling import BUCKETS
 
-ARTIFACTS = DATA_DIR / "artifacts"
 BUCKET_FIELDS = {"mins_since_end": "mins_since_end", "time_bin": "time_bin", "y_baseline": "baseline",
                  "y_actual": "actual", "y_total_pred": "predicted", "surge_delta_actual": "surge_actual",
                  "surge_delta_pred": "surge_predicted"}
 
-EVENTS = pd.read_parquet(ARTIFACTS / "events_2025.parquet")
-PREDICTIONS = pd.read_parquet(ARTIFACTS / "predictions_2025.parquet")
+EVENTS = pd.read_parquet(ARTIFACTS_DIR / "events_2025.parquet")
+PREDICTIONS = pd.read_parquet(ARTIFACTS_DIR / "predictions_2025.parquet")
 
 app = FastAPI(title="Surge Regressor API")
 

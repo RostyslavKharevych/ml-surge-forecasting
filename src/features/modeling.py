@@ -12,6 +12,7 @@ from src.features.dataset import assign_split
 from src.processing.events import is_holiday
 
 BUCKETS = tuple(range(-30, 90, 15))
+WEEKEND_DAYS = (4, 5, 6)  # Fri–Sun
 TARGET = "surge_delta"
 INPUT_FEATURES = ["venue_zone_id", "event_type", "time_bin", "mins_since_end",
                   "attendance_est", "precipitation_mm", "temp_f"]
@@ -111,7 +112,7 @@ class CurveFeatures(TransformerMixin, BaseEstimator):
         result["sin_time_of_day"] = np.sin(2 * np.pi * minute / 1440)
         result["cos_time_of_day"] = np.cos(2 * np.pi * minute / 1440)
         result["day_of_week"] = times.dt.day_of_week
-        result["is_weekend"] = times.dt.day_of_week.isin([4, 5, 6]).astype(int)
+        result["is_weekend"] = times.dt.day_of_week.isin(WEEKEND_DAYS).astype(int)
         result["is_holiday"] = is_holiday(times).astype(int)
         result["month"] = times.dt.month
         result["venue_zone_id"] = data.venue_zone_id.astype(str)

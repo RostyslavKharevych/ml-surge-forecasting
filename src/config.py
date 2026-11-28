@@ -7,6 +7,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DATA_DIR = DATA_DIR / "raw"
 INTERIM_DATA_DIR = DATA_DIR / "interim"
 PROCESSED_DATA_DIR = DATA_DIR / "processed"
+ARTIFACTS_DIR = DATA_DIR / "artifacts"
 
 # TLC URL Base
 TLC_BASE_URL = "https://d37ci6vzurychx.cloudfront.net/trip-data"

@@ -53,6 +53,7 @@ ml-surge-forecasting/
 │       ├── diagnostics.py        # Chronological cross-venue transfer & error analysis
 │       ├── export.py             # Contract 2 artifact generation & verification
 │       ├── serving_artifacts.py  # One-time build of the API's events, baseline & defaults tables
+│       ├── simulate.py           # /simulate scenario -> 8-bucket curve (validation, defaults, warnings)
 │       └── inference.py          # Serialized preprocessing & complete event surge curves
 ├── notebooks/                    # Exploratory & verification notebooks
 ├── tests/                        # Unit tests & offline HTML/JSON fixtures
