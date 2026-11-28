@@ -59,7 +59,7 @@ def export_artifacts(dataset, output):
                     prediction_start=str(predictions.time_bin.min()), prediction_end=str(predictions.time_bin.max()),
                     coverage_note="Not full-year 2025. Training and validation predictions are excluded.",
                     supported_offsets=list(range(-30, 90, 15)),
-                    contract_discrepancy="Eight buckets through +75; +90 is unsupported and not synthesized.",
+                    bucket_coverage="8 buckets labelled by start (-30 ... +75) cover end - 30 to end + 90.",
                     model_bundle_keys=["model", "feature_names", "preprocessor"],
                     top_features_format="Five encoded feature-name strings ordered by descending training split gain; full scores in feature_importance.csv.",
                     ridge_parameters=RIDGE_PARAMS, lightgbm_parameters=LGBM_PARAMS,
