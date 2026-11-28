@@ -5,9 +5,12 @@ from fastapi.testclient import TestClient
 from src.api import app
 from src.features.modeling import BUCKETS
 from src.models.serving_artifacts import EVENT_COLUMNS
+from src.models.simulate import EVENT_TYPES, RAIN_MM
 
 EVENT_KEYS = set(EVENT_COLUMNS)
 BUCKET_KEYS = {"mins_since_end", "time_bin", "baseline", "actual", "predicted", "surge_actual", "surge_predicted"}
+SIMULATE_BUCKET_KEYS = {"mins_since_end", "time_bin", "baseline", "predicted", "surge_predicted"}
+SCENARIO = {"venue_zone_id": 189, "event_type": "basketball", "estimated_event_end": "2025-03-01T22:05:00"}
 
 client = TestClient(app)
 
@@ -53,6 +56,42 @@ class DemandsTests(unittest.TestCase):
 
     def test_unknown_event_is_404(self):
         self.assertEqual(client.get("/demands/NOT_AN_EVENT").status_code, 404)
+
+
+def post_scenario(**changes):
+    return client.post("/simulate", json={**SCENARIO, **changes})
+
+
+class SimulateTests(unittest.TestCase):
+    def test_valid_scenario_returns_the_contract_shape(self):
+        response = post_scenario(attendance=17_000, rain="light")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(set(body), {"buckets", "is_weekend", "precipitation_mm", "defaults_used", "warnings"})
+        self.assertEqual(tuple(b["mins_since_end"] for b in body["buckets"]), BUCKETS)
+        self.assertTrue(all(set(b) == SIMULATE_BUCKET_KEYS for b in body["buckets"]))
+        self.assertEqual((body["is_weekend"], body["precipitation_mm"], body["defaults_used"]),
+                         (1, RAIN_MM["light"], ["temp_f"]))
+
+    def test_invalid_inputs_are_422(self):
+        for case in ({"venue_zone_id": 189, "event_type": "baseball"}, {"attendance": 0},
+                     {"attendance": 19_001}, {"temp_f": 120}, {"rain": "storm"},
+                     {"attendance": True}, {"attendance": "17000"}, {"temp": 70},
+                     {"estimated_event_end": "2025-03-01T22:05:00+00:00"}):
+            with self.subTest(case=case):
+                self.assertEqual(post_scenario(**case).status_code, 422)
+
+    def test_whole_number_temperature_is_accepted(self):
+        self.assertEqual(post_scenario(temp_f=70).status_code, 200)
+
+    def test_missing_required_field_is_422(self):
+        body = {k: v for k, v in SCENARIO.items() if k != "event_type"}
+        self.assertEqual(client.post("/simulate", json=body).status_code, 422)
+
+    def test_options_equal_the_simulate_constants(self):
+        options = client.get("/simulate/options").json()
+        self.assertEqual(options, {"event_types": {str(venue): list(types) for venue, types in EVENT_TYPES.items()},
+                                   "rain": list(RAIN_MM)})
 
 
 if __name__ == "__main__":

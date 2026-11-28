@@ -28,7 +28,7 @@ ml-surge-forecasting/
 │   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
 ├── src/
 │   ├── config.py                 # Canonical zones, weights, paths, timestamp anchors
-│   ├── api.py                    # FastAPI Contract 3 endpoints (/events, /demands)
+│   ├── api.py                    # FastAPI Contract 3 endpoints (/events, /demands, /simulate)
 │   ├── ingestion/
 │   │   ├── tlc.py                # Monthly 2024-2025 TLC HVFHV downloader + PyArrow pushdown
 │   │   ├── weather.py            # Open-Meteo hourly archive -> 15-min buckets

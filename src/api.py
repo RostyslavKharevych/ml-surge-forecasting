@@ -1,13 +1,16 @@
-"""Read-only Contract 3 endpoints over the committed artifacts, loaded once at startup
-(backend-preparation rows 7, 8, 9, 11). Run: uvicorn src.api:app --reload"""
+"""Contract 3 endpoints over the committed artifacts, loaded once at startup
+(backend-preparation rows 5, 7-11, 14). Run: uvicorn src.api:app --reload"""
 
 from datetime import date
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 
 from src.config import ARTIFACTS_DIR
 from src.features.modeling import BUCKETS
+from src.models import simulate
 
 BUCKET_FIELDS = {"mins_since_end": "mins_since_end", "time_bin": "time_bin", "y_baseline": "baseline",
                  "y_actual": "actual", "y_total_pred": "predicted", "surge_delta_actual": "surge_actual",
@@ -15,8 +18,27 @@ BUCKET_FIELDS = {"mins_since_end": "mins_since_end", "time_bin": "time_bin", "y_
 
 EVENTS = pd.read_parquet(ARTIFACTS_DIR / "events_2025.parquet")
 PREDICTIONS = pd.read_parquet(ARTIFACTS_DIR / "predictions_2025.parquet")
+SIMULATE_ARTIFACTS = simulate.load_artifacts()
 
 app = FastAPI(title="Surge Regressor API")
+
+
+class Scenario(BaseModel):
+    """Contract 3 /simulate inputs, matching simulate.simulate(); the rules live in src/models/simulate.py.
+    Strict, so true/"17000" are not coerced past simulate.py's checks and typos are not ignored."""
+    model_config = ConfigDict(strict=True, extra="forbid")
+
+    venue_zone_id: int
+    event_type: str
+    estimated_event_end: str
+    attendance: int | None = None
+    rain: str | None = None
+    temp_f: float | None = None
+
+
+@app.exception_handler(simulate.ScenarioError)
+def scenario_error(request: Request, error: simulate.ScenarioError):
+    return JSONResponse(status_code=422, content={"detail": str(error)})
 
 
 def records(frame):
@@ -47,3 +69,13 @@ def event_demands(event_id: str):
     curve = (PREDICTIONS[PREDICTIONS.event_id == event_id]
              .set_index("mins_since_end").loc[list(BUCKETS)].reset_index())
     return records(curve[list(BUCKET_FIELDS)].rename(columns=BUCKET_FIELDS))
+
+
+@app.post("/simulate")
+def simulate_scenario(scenario: Scenario):
+    return simulate.simulate(SIMULATE_ARTIFACTS, **scenario.model_dump())
+
+
+@app.get("/simulate/options")
+def simulate_options():
+    return {"event_types": simulate.EVENT_TYPES, "rain": list(simulate.RAIN_MM)}
