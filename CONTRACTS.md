@@ -13,7 +13,7 @@ Upstream intermediate event–ridership dataset (`src/features/dataset.py`) writ
 | `event_id` | `str` | Unique event identifier (e.g., `CITI_FIELD_20240712_1910`, `BARCLAYS_20240322_1715`) |
 | `venue_zone_id` | `int` | Primary TLC Taxi Zone ID (`253` for Citi Field, `189` for Barclays Center) |
 | `time_bin` | `datetime64` | Start timestamp of the 15-minute bucket (naive `America/New_York`) |
-| `mins_since_end` | `int` | Relative offset in minutes from `event_end` (`-30` through `+90`) |
+| `mins_since_end` | `int` | Bucket start offset in minutes from the bucket holding `event_end` (`-30` through `+75`; 8 buckets covering `event_end - 30` to `event_end + 90`) |
 | `event_type` | `str` | Event category (`baseball`, `basketball`, `concert`, etc.) |
 | `attendance_est` | `Int64` | Verified or estimated event attendance (nullable when unreported) |
 | `precipitation_mm` | `float` | Hourly rainfall accumulation (`mm`) from Open-Meteo |
@@ -41,13 +41,19 @@ All model outputs consumed by the API and dashboard live under `data/artifacts/`
 
 ## Contract 3: Person 3 <-> Person 4 (FastAPI JSON)
 
-The FastAPI service (`src/api.py`) exposes three JSON endpoints consumed by the Streamlit demo (`app.py`):
+The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the Streamlit demo (`app.py`). Every curve has 8 buckets, `mins_since_end` `-30` to `+75`, covering up to `+90`. Rationale: [docs/backend-preparation.md](docs/backend-preparation.md).
 
 1. **`GET /events`**
-   - Returns a list of event metadata dictionaries (supporting filtering by venue, event type, and date).
+   - Returns the 98 held-out 2025 test events (filterable by venue, event type, and date), each with:
+     - `event_id`, `venue_zone_id`, `event_type`, `event_start`, `event_end`, `end_time_basis`, `attendance`, `is_weekend`, `precipitation_mm`, `temp_f`
 2. **`GET /demands/{event_id}`**
-   - Returns the 9-bucket egress curve (`mins_since_end` from `-30` to `+90`) for the requested `event_id`, where each bucket includes:
-     - `mins_since_end`, `baseline`, `actual`, `predicted`
+   - Returns the 8-bucket egress curve for a listed `event_id` (`404` otherwise), where each bucket includes:
+     - `mins_since_end`, `time_bin`, `baseline`, `actual`, `predicted` (totals), `surge_actual`, `surge_predicted`
 3. **`POST /simulate`**
-   - Accepts scenario inputs: `attendance`, `is_raining`, `is_weekend`, `event_type`.
-   - Returns the 9-bucket predicted egress surge curve across `-30` to `+90`.
+   - Accepts scenario inputs:
+     - Required: `venue_zone_id` (`189` | `253`), `event_type` (allowed per venue, see `GET /simulate/options`), `estimated_event_end` (naive `America/New_York` datetime)
+     - Optional: `attendance` (default: none), `rain` (`none` | `light` | `heavy`, default `none`), `temp_f` (default: venue–month median)
+   - Returns the 8-bucket predicted curve (`mins_since_end`, `time_bin`, `baseline`, `predicted`, `surge_predicted`; `baseline` is a typical venue–weekday–slot value) plus `is_weekend`, `precipitation_mm`, `defaults_used`, `warnings`.
+   - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, or `temp_f` outside 0 … 105 return `422`.
+4. **`GET /simulate/options`**
+   - Returns the allowed `event_type` values per venue and the `rain` levels, for building the demo's inputs.

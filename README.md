@@ -140,8 +140,8 @@ Ridge and XGBoost comparisons against the control-median baseline. Evaluation
 includes peak magnitude/timing, a separate rolling one-step persistence benchmark,
 chronological cross-venue transfer experiments, and model diagnostics.
 Contract 2 artifacts live in `data/artifacts/` and contain test-only predictions
-for July–December 2025. The eight available buckets end at +75, so the locked
-nine-bucket/+90 requirement remains an integration limitation.
+for July–December 2025. The eight 15-minute buckets are labelled by start time
+(−30 … +75), so together they cover the PRD's [end − 30, end + 90] window.
 
 ---
 

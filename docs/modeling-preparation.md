@@ -112,8 +112,8 @@ prediction equality; `inference_examples.csv` contains two historical replays.
 
 ## Remaining limitations
 
-- Eight buckets (-30 through +75), relative to floored end, differ from the locked
-  +90/nine-bucket requirement. No +90 prediction is synthesized.
+- Eight buckets (-30 through +75, labelled by start, relative to floored end) cover
+  the PRD window to +90; Contracts 1 and 3 are corrected (see backend-preparation.md row 1).
 - No backend/simulator code exists in this checkout. Simulator fields cannot
   supply venue, dated end, temperature or rainfall amount; teammates need explicit
   context or an agreed interface change. No actual values exist for simulations.
