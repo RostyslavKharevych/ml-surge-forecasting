@@ -28,6 +28,7 @@ ml-surge-forecasting/
 │   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
 ├── src/
 │   ├── config.py                 # Canonical zones, weights, paths, timestamp anchors
+│   ├── api.py                    # FastAPI Contract 3 endpoints (/events, /demands)
 │   ├── ingestion/
 │   │   ├── tlc.py                # Monthly 2024-2025 TLC HVFHV downloader + PyArrow pushdown
 │   │   ├── weather.py            # Open-Meteo hourly archive -> 15-min buckets
@@ -143,6 +144,14 @@ chronological cross-venue transfer experiments, and model diagnostics.
 Contract 2 artifacts live in `data/artifacts/` and contain test-only predictions
 for July–December 2025. The eight 15-minute buckets are labelled by start time
 (−30 … +75), so together they cover the PRD's [end − 30, end + 90] window.
+
+### 6. Run the API
+
+```bash
+uvicorn src.api:app --reload
+```
+
+Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`).
 
 ---
 
