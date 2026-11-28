@@ -25,7 +25,7 @@ ml-surge-forecasting/
 │   ├── run_pipeline.py           # One-command Step 1 data pipeline runner
 │   └── dev/                      # Diagnostic inspection scripts
 ├── data/
-│   └── artifacts/                # Contract 2 model, holdout predictions, metrics & metadata
+│   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
 ├── src/
 │   ├── config.py                 # Canonical zones, weights, paths, timestamp anchors
 │   ├── ingestion/
@@ -51,6 +51,7 @@ ml-surge-forecasting/
 │       ├── holdout.py            # Frozen test evaluation, TreeSHAP & surge curve plots
 │       ├── diagnostics.py        # Chronological cross-venue transfer & error analysis
 │       ├── export.py             # Contract 2 artifact generation & verification
+│       ├── serving_artifacts.py  # One-time build of the API's events, baseline & defaults tables
 │       └── inference.py          # Serialized preprocessing & complete event surge curves
 ├── notebooks/                    # Exploratory & verification notebooks
 ├── tests/                        # Unit tests & offline HTML/JSON fixtures
