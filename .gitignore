@@ -243,6 +243,7 @@ data/artifacts/*
 !data/artifacts/events_2025.parquet
 !data/artifacts/typical_baseline.parquet
 !data/artifacts/simulate_defaults.json
+!data/artifacts/evaluation_summary.json
 reports/heldout/
 !data/**/.gitkeep
 
