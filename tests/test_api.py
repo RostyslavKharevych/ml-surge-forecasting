@@ -94,5 +94,20 @@ class SimulateTests(unittest.TestCase):
                                    "rain": list(RAIN_MM)})
 
 
+class MetricsTests(unittest.TestCase):
+    def test_metrics_returns_contract_shape_and_finite_values(self):
+        response = client.get("/metrics")
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(
+            set(body),
+            {"split_info", "models", "selection_reason", "shap_importance", "by_offset", "by_slice", "scatter_points"},
+        )
+        self.assertEqual(set(body["models"]), {"baseline", "ridge", "xgboost", "lightgbm"})
+        self.assertTrue(body["shap_importance"])
+        self.assertEqual(len(body["by_offset"]), 8)
+        self.assertEqual(len(body["scatter_points"]), 784)
+
+
 if __name__ == "__main__":
     unittest.main()

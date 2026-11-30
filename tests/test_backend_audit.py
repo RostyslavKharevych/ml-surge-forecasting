@@ -245,4 +245,43 @@ def test_demands_404_and_events_filtering():
 
 def test_documented_routes_inventory():
     paths = {r.path for r in api.app.routes if hasattr(r, "methods")}
-    assert {"/events", "/demands/{event_id}", "/simulate", "/simulate/options"}.issubset(paths)
+    assert {"/events", "/demands/{event_id}", "/simulate", "/simulate/options", "/metrics"}.issubset(paths)
+
+
+def test_contract3_metrics_endpoint_schema_and_finite_json():
+    body = api.model_metrics()
+    encoded = jsonable_encoder(body)
+    json.dumps(encoded, allow_nan=False)
+
+    assert set(encoded) == {
+        "split_info",
+        "models",
+        "selection_reason",
+        "shap_importance",
+        "by_offset",
+        "by_slice",
+        "scatter_points",
+    }
+    assert encoded["split_info"]["test_events"] == 98
+    assert encoded["split_info"]["test_buckets"] == 784
+    assert set(encoded["models"]) == {"baseline", "ridge", "xgboost", "lightgbm"}
+    assert encoded["models"]["lightgbm"]["is_primary"] is True
+    assert all(
+        {"label", "rmse", "mae", "rmse_reduction_pct", "is_primary"} == set(m)
+        for m in encoded["models"].values()
+    )
+
+    shap_list = encoded["shap_importance"]
+    assert 1 <= len(shap_list) <= 12
+    assert [s["mean_abs_shap"] for s in shap_list] == sorted(
+        (s["mean_abs_shap"] for s in shap_list), reverse=True
+    )
+
+    assert [row["mins_since_end"] for row in encoded["by_offset"]] == list(BUCKETS)
+    assert sum(row["event_count"] for row in encoded["by_slice"]) == 98
+    assert len(encoded["scatter_points"]) == 784
+    assert all(
+        {"event_id", "venue_zone_id", "event_type", "mins_since_end", "surge_actual", "surge_predicted"}
+        == set(pt)
+        for pt in encoded["scatter_points"]
+    )
