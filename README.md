@@ -25,9 +25,10 @@ ml-surge-forecasting/
 │   ├── run_pipeline.py           # One-command Step 1 data pipeline runner
 │   └── dev/                      # Diagnostic inspection scripts
 ├── data/
-│   └── artifacts/                # Contract 2 model, holdout predictions, metrics & metadata
+│   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
 ├── src/
 │   ├── config.py                 # Canonical zones, weights, paths, timestamp anchors
+│   ├── api.py                    # FastAPI Contract 3 endpoints (/events, /demands, /simulate)
 │   ├── ingestion/
 │   │   ├── tlc.py                # Monthly 2024-2025 TLC HVFHV downloader + PyArrow pushdown
 │   │   ├── weather.py            # Open-Meteo hourly archive -> 15-min buckets
@@ -51,6 +52,8 @@ ml-surge-forecasting/
 │       ├── holdout.py            # Frozen test evaluation, TreeSHAP & surge curve plots
 │       ├── diagnostics.py        # Chronological cross-venue transfer & error analysis
 │       ├── export.py             # Contract 2 artifact generation & verification
+│       ├── serving_artifacts.py  # One-time build of the API's events, baseline & defaults tables
+│       ├── simulate.py           # /simulate scenario -> 8-bucket curve (validation, defaults, warnings)
 │       └── inference.py          # Serialized preprocessing & complete event surge curves
 ├── notebooks/                    # Exploratory & verification notebooks
 ├── tests/                        # Unit tests & offline HTML/JSON fixtures
@@ -59,7 +62,9 @@ ml-surge-forecasting/
     ├── GUIDE.md                  # Step-by-step execution walkthrough
     ├── barclays_scraper.md       # Barclays crawler manual & audit notes
     ├── merge-pipeline-summary.md # Event-ridership merge decisions
-    └── modeling-preparation.md   # Modeling results, reproduction & backend handoff
+    ├── modeling-preparation.md   # Modeling results, reproduction & backend handoff
+    ├── backend-preparation.md    # Backend API decisions & rationale
+    └── backend-guide.md          # How the API works, how to run it, frontend handoff
 ```
 
 ---
@@ -140,8 +145,16 @@ Ridge and XGBoost comparisons against the control-median baseline. Evaluation
 includes peak magnitude/timing, a separate rolling one-step persistence benchmark,
 chronological cross-venue transfer experiments, and model diagnostics.
 Contract 2 artifacts live in `data/artifacts/` and contain test-only predictions
-for July–December 2025. The eight available buckets end at +75, so the locked
-nine-bucket/+90 requirement remains an integration limitation.
+for July–December 2025. The eight 15-minute buckets are labelled by start time
+(−30 … +75), so together they cover the PRD's [end − 30, end + 90] window.
+
+### 6. Run the API
+
+```bash
+uvicorn src.api:app --reload
+```
+
+Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`). See [backend-guide.md](docs/backend-guide.md) for how it works and the frontend handoff.
 
 ---
 
