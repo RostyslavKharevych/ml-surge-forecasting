@@ -55,6 +55,7 @@ ml-surge-forecasting/
 │       ├── serving_artifacts.py  # One-time build of the API's events, baseline & defaults tables
 │       ├── simulate.py           # /simulate scenario -> 8-bucket curve (validation, defaults, warnings)
 │       └── inference.py          # Serialized preprocessing & complete event surge curves
+├── frontend/                     # Next.js dashboard (Vercel deployment root)
 ├── notebooks/                    # Exploratory & verification notebooks
 ├── tests/                        # Unit tests & offline HTML/JSON fixtures
 └── docs/
@@ -156,6 +157,18 @@ uvicorn src.api:app --reload
 
 Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`). See [backend-guide.md](docs/backend-guide.md) for how it works and the frontend handoff.
 
+### 7. Run the Dashboard
+
+The Next.js frontend is in `frontend/`. Start the FastAPI backend first, then run:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Set `SURGE_API_URL` in Vercel to the deployed FastAPI base URL. See `frontend/README.md` for deployment configuration.
+
 ---
 
 ## Roadmap (Steps 2–4, per [CONTRACTS.md](CONTRACTS.md))
@@ -163,4 +176,4 @@ Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `htt
 1. **Step 1 (Complete):** Dual-venue ingestion, cleaning, clean-week baseline, and `data/processed/model_dataset.parquet`.
 2. **Step 2 (Modeling implemented):** Control-median, Ridge, LightGBM (primary), and XGBoost comparisons; frozen test/peak evaluation, rolling persistence, cross-venue transfer, diagnostics, Contract 2 exports, and reusable inference. See the modeling guide above for results and remaining interface limitations.
 3. **Step 3 (API — `src/api.py`):** Serve FastAPI endpoints `GET /events`, `GET /demands/{event_id}`, and `POST /simulate` (Contract 3).
-4. **Step 4 (Demo — `app.py`):** Interactive Streamlit surge curve dashboard backed by Contract 3.
+4. **Step 4 (Demo — `frontend/`):** Next.js dashboard deployed on Vercel and backed by Contract 3.
