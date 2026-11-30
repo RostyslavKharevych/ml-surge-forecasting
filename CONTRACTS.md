@@ -57,3 +57,42 @@ The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the 
    - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, or `temp_f` outside 0 … 105 return `422`.
 4. **`GET /simulate/options`**
    - Returns the allowed `event_type` values per venue and the `rain` levels, for building the demo's inputs.
+
+### `GET /metrics`
+Returns frozen Contract 2 model benchmarks, Test Mean `|TreeSHAP|` feature importances, and held-out 2025 evaluation slices for the frontend Model Evaluation view.
+
+- **Query Parameters:** None
+- **Response (`200 OK`):**
+  ```json
+  {
+    "split_info": {
+      "train_range": "2024-01-23 to 2025-04-18",
+      "val_range": "2025-04-19 to 2025-07-19",
+      "test_range": "2025-07-20 to 2025-12-29",
+      "train_events": 320,
+      "val_events": 74,
+      "test_events": 98,
+      "test_buckets": 784
+    },
+    "models": {
+      "baseline": { "label": "Zero-Surge Baseline", "rmse": 46.43, "mae": 35.21, "rmse_reduction_pct": 0.0, "is_primary": false },
+      "ridge": { "label": "Ridge Regression", "rmse": 33.29, "mae": 23.93, "rmse_reduction_pct": 28.29, "is_primary": false },
+      "xgboost": { "label": "XGBoost Regressor", "rmse": 33.98, "mae": 23.51, "rmse_reduction_pct": 26.80, "is_primary": false },
+      "lightgbm": { "label": "LightGBM Regressor", "rmse": 33.98, "mae": 23.63, "rmse_reduction_pct": 26.81, "is_primary": true }
+    },
+    "selection_reason": "Selected for non-linear interaction capture, native missing-attendance handling, and superior egress peak timing.",
+    "shap_importance": [
+      { "feature": "mins_since_end", "mean_abs_shap": 7.01 },
+      { "feature": "attendance_missing", "mean_abs_shap": 5.21 }
+    ],
+    "by_offset": [
+      { "mins_since_end": -30, "rmse": 27.57, "mae": 20.10, "mean_actual": 24.44, "mean_pred": 18.70 }
+    ],
+    "by_slice": [
+      { "venue_zone_id": 189, "event_type": "basketball", "event_count": 29, "rmse": 27.68, "mae": 20.24 }
+    ],
+    "scatter_points": [
+      { "event_id": "CITI_FIELD_20250720_1340", "venue_zone_id": 253, "event_type": "baseball", "mins_since_end": 15, "surge_actual": 45.0, "surge_predicted": 45.2 }
+    ]
+  }
+  ```

@@ -2,6 +2,7 @@
 (backend-preparation rows 5, 7-11, 14). Run: uvicorn src.api:app --reload"""
 
 from datetime import date
+import json
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
@@ -19,6 +20,7 @@ BUCKET_FIELDS = {"mins_since_end": "mins_since_end", "time_bin": "time_bin", "y_
 EVENTS = pd.read_parquet(ARTIFACTS_DIR / "events_2025.parquet")
 PREDICTIONS = pd.read_parquet(ARTIFACTS_DIR / "predictions_2025.parquet")
 SIMULATE_ARTIFACTS = simulate.load_artifacts()
+EVALUATION_SUMMARY = json.loads((ARTIFACTS_DIR / "evaluation_summary.json").read_text())
 
 app = FastAPI(title="Surge Regressor API")
 
@@ -79,3 +81,8 @@ def simulate_scenario(scenario: Scenario):
 @app.get("/simulate/options")
 def simulate_options():
     return {"event_types": simulate.EVENT_TYPES, "rain": list(simulate.RAIN_MM)}
+
+
+@app.get("/metrics")
+def model_metrics():
+    return EVALUATION_SUMMARY
