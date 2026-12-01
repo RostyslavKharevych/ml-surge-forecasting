@@ -90,3 +90,18 @@ export async function apiPost<T>(path: string, payload: unknown): Promise<T> {
   if (!response.ok) throw new Error(body.detail ?? `Request failed (${response.status})`);
   return body as T;
 }
+
+export type MetricsSummary = {
+  split_info: {
+    train_range: string; val_range: string; test_range: string;
+    train_events: number; val_events: number; test_events: number; test_buckets: number;
+  };
+  models: Record<"baseline" | "ridge" | "xgboost" | "lightgbm", {
+    label: string; rmse: number; mae: number; rmse_reduction_pct: number; is_primary: boolean;
+  }>;
+  selection_reason: string;
+  shap_importance: { feature: string; mean_abs_shap: number }[];
+  by_offset: { mins_since_end: number; rmse: number; mae: number; mean_actual: number; mean_pred: number }[];
+  by_slice: { venue_zone_id: number; event_type: string; event_count: number; rmse: number; mae: number }[];
+  scatter_points: { event_id: string; venue_zone_id: number; event_type: string; mins_since_end: number; surge_actual: number; surge_predicted: number }[];
+};

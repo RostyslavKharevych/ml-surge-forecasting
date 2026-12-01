@@ -1,6 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import MetricsPanel from "./metrics-panel";
+import HistoryMap from "./history-map";
 import {
   apiGet,
   apiPost,
@@ -15,7 +17,7 @@ import {
   VENUES,
 } from "@/lib/contracts";
 
-type View = "events" | "simulate";
+type View = "events" | "simulate" | "metrics";
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -28,10 +30,6 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   if (name === "clock") return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
   if (name === "chevron") return <svg {...common}><path d="m7 10 5 5 5-5"/></svg>;
   return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>;
-}
-
-function BrandMark() {
-  return <div className="brand-mark" aria-hidden="true"><span /><span /><span /><span /></div>;
 }
 
 function SectionLabel({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
@@ -120,6 +118,7 @@ function EventDetail({ event, buckets, loading, error }: { event: VenueEvent | n
       <SectionLabel right={buckets.length ? "8 × 15 MIN BUCKETS" : "WAITING FOR EVENT DATA"}>EGRESS DEMAND CURVE</SectionLabel>
       {loading ? <EmptyCurve text="Loading the event curve…"/> : error ? <div className="inline-error">{error}</div> : buckets.length ? <DemandChart buckets={buckets} mode="observed"/> : <EmptyCurve text="No curve is available for this event."/>}
     </div>
+    <HistoryMap key={event.event_id} event={event}/>
     {buckets.length > 0 && <div className="bucket-strip"><SectionLabel>BUCKET SNAPSHOT</SectionLabel><div className="table-scroll"><table><thead><tr><th>FROM EVENT END</th><th>BASELINE</th><th>OBSERVED</th><th>FORECAST</th><th>SURGE FORECAST</th></tr></thead><tbody>{buckets.map((bucket) => <tr key={`${bucket.time_bin}-${bucket.mins_since_end}`}><td>{formatOffset(bucket.mins_since_end)}</td><td>{Math.round(bucket.baseline)}</td><td>{bucket.actual == null ? "—" : Math.round(bucket.actual)}</td><td>{Math.round(bucket.predicted)}</td><td className={bucket.surge_predicted >= 0 ? "positive" : "negative"}>{bucket.surge_predicted >= 0 ? "+" : ""}{Math.round(bucket.surge_predicted)}</td></tr>)}</tbody></table></div></div>}
   </>;
 }
@@ -208,11 +207,11 @@ export default function DashboardPage() {
   const [view, setView] = useState<View>("events");
   const [venueId, setVenueId] = useState<VenueZoneId>(253);
   const [eventType, setEventType] = useState("all");
-  const [events, setEvents] = useState<VenueEvent[]>([]);
+  const [venueEvents, setVenueEvents] = useState<VenueEvent[]>([]);
+  const eventsRequest = useRef(0);
   const [selectedId, setSelectedId] = useState("");
   const [buckets, setBuckets] = useState<DemandBucket[]>([]);
   const [options, setOptions] = useState<SimulateOptions | null>(null);
-  const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
   const [eventsLoading, setEventsLoading] = useState(true);
   const [curveLoading, setCurveLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
@@ -228,28 +227,41 @@ export default function DashboardPage() {
       const [nextOptions] = await Promise.all([
         apiGet<SimulateOptions>("simulate/options"),
       ]);
-      setOptions(nextOptions); setApiStatus("online");
-    } catch { setApiStatus("offline"); }
+      setOptions(nextOptions);
+    } catch { setOptions(null); }
   }, []);
 
   const loadEvents = useCallback(async () => {
-    setEventsLoading(true); setEventsError("");
-    const params = new URLSearchParams({ venue_zone_id: String(venueId) });
-    if (eventType !== "all") params.set("event_type", eventType);
-    if (dateFrom) params.set("date_from", dateFrom);
-    if (dateTo) params.set("date_to", dateTo);
+    const requestId = ++eventsRequest.current;
+    setEventsLoading(true); setEventsError(""); setVenueEvents([]); setSelectedId("");
     try {
-      const nextEvents = await apiGet<VenueEvent[]>(`events?${params.toString()}`);
+      // Historical types come from the event catalog, not simulation eligibility.
+      const nextEvents = await apiGet<VenueEvent[]>(`events?venue_zone_id=${venueId}`);
+      if (requestId !== eventsRequest.current) return;
       nextEvents.sort((a, b) => a.event_start.localeCompare(b.event_start));
-      setEvents(nextEvents); setApiStatus("online");
-      setSelectedId((current) => nextEvents.some((event) => event.event_id === current) ? current : nextEvents[0]?.event_id ?? "");
+      setVenueEvents(nextEvents);
     } catch (caught) {
-      setEvents([]); setSelectedId(""); setEventsError(caught instanceof Error ? caught.message : "Could not load events."); setApiStatus("offline");
-    } finally { setEventsLoading(false); }
-  }, [venueId, eventType, dateFrom, dateTo]);
+      if (requestId !== eventsRequest.current) return;
+      setEventsError(caught instanceof Error ? caught.message : "Could not load events.");
+    } finally { if (requestId === eventsRequest.current) setEventsLoading(false); }
+  }, [venueId]);
 
   useEffect(() => { void loadOptions(); }, [loadOptions]);
-  useEffect(() => { void loadEvents(); }, [loadEvents]);
+  useEffect(() => {
+    void loadEvents();
+    return () => { ++eventsRequest.current; };
+  }, [loadEvents]);
+
+  const events = useMemo(() => venueEvents.filter((event) => {
+    const day = event.event_start.slice(0, 10);
+    return event.venue_zone_id === venueId
+      && (eventType === "all" || event.event_type === eventType)
+      && (!dateFrom || day >= dateFrom) && (!dateTo || day <= dateTo);
+  }), [venueEvents, venueId, eventType, dateFrom, dateTo]);
+
+  useEffect(() => {
+    setSelectedId((current) => events.some((event) => event.event_id === current) ? current : events[0]?.event_id ?? "");
+  }, [events]);
 
   const selectedEvent = useMemo(() => events.find((event) => event.event_id === selectedId) ?? null, [events, selectedId]);
 
@@ -264,18 +276,18 @@ export default function DashboardPage() {
     return () => { cancelled = true; };
   }, [selectedId]);
 
-  const eventTypesForVenue = options?.event_types[String(venueId)] ?? [];
+  const eventTypesForVenue = [...new Set(venueEvents.filter((event) => event.venue_zone_id === venueId).map((event) => event.event_type))].sort();
 
   function handleVenue(nextVenue: VenueZoneId) {
     setVenueId(nextVenue); setEventType("all"); setSelectedId("");
   }
 
   return <main className="dashboard-shell">
-    <header className="topbar"><div className="brand"><BrandMark/><span>SURGE<span className="brand-light">EGRESS</span></span><span className="brand-tag">DEMAND INTELLIGENCE</span></div><div className="topbar-right"><span className={`api-indicator api-${apiStatus}`}><i/>{apiStatus === "online" ? "API CONNECTED" : apiStatus === "offline" ? "API OFFLINE" : "CONNECTING"}</span><span className="topbar-separator"/><span className="topbar-date">NYC · 2025 HOLDOUT</span><div className="avatar">SE</div></div></header>
+    <header className="topbar"><div className="brand"><span>SURGE<span className="brand-light">EGRESS</span></span><span className="brand-tag">DEMAND INTELLIGENCE</span></div><div className="topbar-right"><span className="topbar-date">NYC · 2025 HOLDOUT</span><div className="avatar">SE</div></div></header>
     <div className="page-wrap">
       <section className="hero-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Inspect held-out event performance or model a new what-if scenario across New York’s major venues.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
-      <div className="workspace-tabs"><button className={view === "events" ? "tab-active" : ""} onClick={() => setView("events")}><span className="tab-index">01</span>Event explorer</button><button className={view === "simulate" ? "tab-active" : ""} onClick={() => setView("simulate")}><span className="tab-index">02</span>Scenario lab<span className="tab-new">WHAT-IF</span></button><span className="tab-rule"/><span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span></div>
-      {view === "events" ? <>
+      <div className="workspace-tabs"><button className={view === "events" ? "tab-active" : ""} onClick={() => setView("events")}><span className="tab-index">01</span>Event explorer</button><button className={view === "simulate" ? "tab-active" : ""} onClick={() => setView("simulate")}><span className="tab-index">02</span>Scenario lab<span className="tab-new">WHAT-IF</span></button><button className={view === "metrics" ? "tab-active" : ""} onClick={() => setView("metrics")}><span className="tab-index">03</span>Model performance</button><span className="tab-rule"/><span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span></div>
+      {view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
         <section className="control-bar">
           <div className="venue-switch" role="group" aria-label="Venue selector"><button className={venueId === 253 ? "venue-selected" : ""} onClick={() => handleVenue(253)}><span className="venue-pip pip-citi"/>Citi Field</button><button className={venueId === 189 ? "venue-selected" : ""} onClick={() => handleVenue(189)}><span className="venue-pip pip-barclays"/>Barclays Center</button></div>
           <div className="filter-divider"/>

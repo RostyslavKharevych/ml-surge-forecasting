@@ -11,6 +11,7 @@ async function forward(request: NextRequest, context: RouteContext) {
   const allowed =
     (method === "GET" &&
       (resource === "events" ||
+        resource === "metrics" ||
         resource === "simulate/options" ||
         /^demands\/[^/]+$/.test(resource))) ||
     (method === "POST" && resource === "simulate");
