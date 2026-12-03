@@ -132,10 +132,13 @@ function friendlyWarning(warning: string) {
   return messages[warning] ?? warning.replaceAll("_", " ");
 }
 
-function SimulationForm({ options, result, resultError, busy, onResult }: { options: SimulateOptions | null; result: SimulationResponse | null; resultError: string; busy: boolean; onResult: (result: SimulationResponse | null, error: string, loading: boolean) => void }) {
-  const [venueId, setVenueId] = useState<VenueZoneId>(253);
+const DEFAULT_SIM_VENUE: VenueZoneId = 253;
+const DEFAULT_SIM_END = "2025-10-11T22:30";
+
+function SimulationForm({ options, result, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; result: SimulationResponse | null; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: string | null; temp_f: number | null }) => Promise<string | null>; onReset: () => void }) {
+  const [venueId, setVenueId] = useState<VenueZoneId>(DEFAULT_SIM_VENUE);
   const [eventType, setEventType] = useState("");
-  const [eventEnd, setEventEnd] = useState("");
+  const [eventEnd, setEventEnd] = useState(DEFAULT_SIM_END);
   const [attendance, setAttendance] = useState("");
   const [rain, setRain] = useState("");
   const [temperature, setTemperature] = useState("");
@@ -146,24 +149,30 @@ function SimulationForm({ options, result, resultError, busy, onResult }: { opti
     if (eventTypes.length && !eventTypes.includes(eventType)) setEventType(eventTypes[0]);
   }, [eventTypes, eventType]);
 
+  function handleReset() {
+    const defaultTypes = options?.event_types[String(DEFAULT_SIM_VENUE)] ?? [];
+    setVenueId(DEFAULT_SIM_VENUE);
+    setEventType(defaultTypes[0] ?? "");
+    setEventEnd(DEFAULT_SIM_END);
+    setAttendance("");
+    setRain("");
+    setTemperature("");
+    setFormError("");
+    onReset();
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setFormError(""); onResult(null, "", true);
-    const payload = {
+    setFormError("");
+    const errorMessage = await onSubmit({
       venue_zone_id: venueId,
       event_type: eventType,
       estimated_event_end: eventEnd,
       attendance: attendance.trim() ? Number(attendance) : null,
       rain: rain || null,
       temp_f: temperature.trim() ? Number(temperature) : null,
-    };
-    try {
-      const result = await apiPost<SimulationResponse>("simulate", payload);
-      onResult(result, "", false);
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Simulation failed.";
-      setFormError(message); onResult(null, message, false);
-    } finally { /* parent owns the shared loading state */ }
+    });
+    if (errorMessage) setFormError(errorMessage);
   }
 
   return <div className="sim-layout">
@@ -178,7 +187,7 @@ function SimulationForm({ options, result, resultError, busy, onResult }: { opti
         <label className="field"><span>TEMPERATURE <em>OPTIONAL · °F</em></span><div className="input-suffix"><input type="number" min="0" max="105" step="0.1" placeholder="Use venue-month median" value={temperature} onChange={(event) => setTemperature(event.target.value)}/><span>°F</span></div></label>
       </div>
       {formError && <div className="inline-error" role="alert">{formError}</div>}
-      <div className="sim-submit-row"><span><Icon name="info" size={15}/> Missing optional values fall back automatically.</span><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div>
+      <div className="sim-submit-row"><span><Icon name="info" size={15}/> Missing optional values fall back automatically.</span><div className="sim-actions"><button type="button" className="secondary-button" onClick={handleReset}>Reset</button><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div></div>
     </form>
     <div className="sim-result">
       <div className="sim-result-head"><SectionLabel right={"WHAT-IF"}>SIMULATION OUTPUT</SectionLabel><span className="model-pill">PRIMARY MODEL · LIGHTGBM</span></div>
@@ -219,6 +228,7 @@ export default function DashboardPage() {
   const [simulation, setSimulation] = useState<SimulationResponse | null>(null);
   const [simulationLoading, setSimulationLoading] = useState(false);
   const [simulationError, setSimulationError] = useState("");
+  const simRequestRef = useRef(0);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -282,11 +292,51 @@ export default function DashboardPage() {
     setVenueId(nextVenue); setEventType("all"); setSelectedId("");
   }
 
+  const resetScenarioLab = useCallback(() => {
+    ++simRequestRef.current;
+    setSimulation(null);
+    setSimulationError("");
+    setSimulationLoading(false);
+  }, []);
+
+  const submitSimulation = useCallback(async (payload: {
+    venue_zone_id: VenueZoneId;
+    event_type: string;
+    estimated_event_end: string;
+    attendance: number | null;
+    rain: string | null;
+    temp_f: number | null;
+  }) => {
+    const requestId = ++simRequestRef.current;
+    setSimulation(null);
+    setSimulationError("");
+    setSimulationLoading(true);
+    try {
+      const result = await apiPost<SimulationResponse>("simulate", payload);
+      if (requestId !== simRequestRef.current) return null;
+      setSimulation(result);
+      return null;
+    } catch (caught) {
+      if (requestId !== simRequestRef.current) return null;
+      const message = caught instanceof Error ? caught.message : "Simulation failed.";
+      setSimulationError(message);
+      return message;
+    } finally {
+      if (requestId === simRequestRef.current) setSimulationLoading(false);
+    }
+  }, []);
+
+  function handleViewChange(nextView: View) {
+    if (nextView === view) return;
+    if (view === "simulate" || nextView === "simulate") resetScenarioLab();
+    setView(nextView);
+  }
+
   return <main className="dashboard-shell">
     <header className="topbar"><div className="brand"><span>SURGE<span className="brand-light">EGRESS</span></span><span className="brand-tag">DEMAND INTELLIGENCE</span></div><div className="topbar-right"><span className="topbar-date">NYC · 2025 HOLDOUT</span><div className="avatar">SE</div></div></header>
     <div className="page-wrap">
       <section className="hero-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Inspect held-out event performance or model a new what-if scenario across New York’s major venues.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
-      <div className="workspace-tabs"><button className={view === "events" ? "tab-active" : ""} onClick={() => setView("events")}><span className="tab-index">01</span>Event explorer</button><button className={view === "simulate" ? "tab-active" : ""} onClick={() => setView("simulate")}><span className="tab-index">02</span>Scenario lab<span className="tab-new">WHAT-IF</span></button><button className={view === "metrics" ? "tab-active" : ""} onClick={() => setView("metrics")}><span className="tab-index">03</span>Model performance</button><span className="tab-rule"/><span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span></div>
+      <div className="workspace-tabs"><button className={view === "events" ? "tab-active" : ""} onClick={() => handleViewChange("events")}><span className="tab-index">01</span>Event explorer</button><button className={view === "simulate" ? "tab-active" : ""} onClick={() => handleViewChange("simulate")}><span className="tab-index">02</span>Scenario lab<span className="tab-new">WHAT-IF</span></button><button className={view === "metrics" ? "tab-active" : ""} onClick={() => handleViewChange("metrics")}><span className="tab-index">03</span>Model performance</button><span className="tab-rule"/><span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span></div>
       {view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
         <section className="control-bar">
           <div className="venue-switch" role="group" aria-label="Venue selector"><button className={venueId === 253 ? "venue-selected" : ""} onClick={() => handleVenue(253)}><span className="venue-pip pip-citi"/>Citi Field</button><button className={venueId === 189 ? "venue-selected" : ""} onClick={() => handleVenue(189)}><span className="venue-pip pip-barclays"/>Barclays Center</button></div>
@@ -301,7 +351,7 @@ export default function DashboardPage() {
           <aside className="event-list-panel"><div className="panel-heading"><SectionLabel right={eventsLoading ? "LOADING" : `${events.length} EVENTS`}>HELD-OUT EVENTS</SectionLabel><p>July — December 2025 · test split</p></div><div className="event-list">{eventsLoading ? <EmptyCurve text="Loading venue events…"/> : eventsError ? <div className="event-empty">Check that the API is running, then retry.</div> : events.length ? events.map((event) => <EventRow key={event.event_id} event={event} selected={event.event_id === selectedId} onClick={() => setSelectedId(event.event_id)} />) : <div className="event-empty">No events match these filters.</div>}</div><div className="event-list-foot"><span>VENUE ZONE <b>{venueId}</b></span><span>TEST EVENTS ONLY</span></div></aside>
           <section className="event-detail-panel"><EventDetail event={selectedEvent} buckets={buckets} loading={curveLoading} error={curveError}/><div className="detail-foot"><span><i className="foot-status"/>ACTUALS FROM HELD-OUT TEST SET</span><span>PREDICTIONS PRECOMPUTED · NO LIVE INFERENCE</span></div></section>
         </section>
-      </> : <section className="sim-section"><SimulationForm options={options} result={simulation} resultError={simulationError} busy={simulationLoading} onResult={(result,error,loading) => {setSimulation(result);setSimulationError(error);setSimulationLoading(loading);}}/><div className="sim-footnote">SIMULATIONS ARE WHAT-IF ESTIMATES · NOT OBSERVED EVENTS <span>·</span> MODEL WARNINGS AND DEFAULTS ARE SHOWN WITH THE RESULT</div></section>}
+      </> : <section className="sim-section"><SimulationForm options={options} result={simulation} resultError={simulationError} busy={simulationLoading} onSubmit={submitSimulation} onReset={resetScenarioLab}/><div className="sim-footnote">SIMULATIONS ARE WHAT-IF ESTIMATES · NOT OBSERVED EVENTS <span>·</span> MODEL WARNINGS AND DEFAULTS ARE SHOWN WITH THE RESULT</div></section>}
       <footer className="page-footer"><span>SurgeEgress <b>·</b> EGRESS DEMAND INTELLIGENCE</span><span>BARCLAYS CENTER <i/> CITI FIELD <i/> NEW YORK CITY</span></footer>
     </div>
   </main>;
