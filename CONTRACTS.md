@@ -41,7 +41,7 @@ All model outputs consumed by the API and dashboard live under `data/artifacts/`
 
 ## Contract 3: Person 3 <-> Person 4 (FastAPI JSON)
 
-The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the Streamlit demo (`app.py`). Every curve has 8 buckets, `mins_since_end` `-30` to `+75`, covering up to `+90`. Rationale: [docs/backend-preparation.md](docs/backend-preparation.md).
+The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the Next.js dashboard (`frontend/`). Every curve has 8 buckets, `mins_since_end` `-30` to `+75`, covering up to `+90`. Rationale: [docs/backend-preparation.md](docs/backend-preparation.md).
 
 1. **`GET /events`**
    - Returns the 98 held-out 2025 test events (filterable by venue, event type, and date), each with:

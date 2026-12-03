@@ -251,3 +251,17 @@ reports/heldout/
 .DS_Store
 .vscode/
 .idea/
+
+# Frontend dependencies and build output
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/coverage/
+frontend/tsconfig.tsbuildinfo
+frontend/.vercel/
+!frontend/lib/
+!frontend/lib/**
+
+.venv312/
+
+frontend/.env.local
