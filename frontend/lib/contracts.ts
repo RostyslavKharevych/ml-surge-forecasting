@@ -41,6 +41,10 @@ export const VENUES: Record<VenueZoneId, { name: string; short: string; city: st
   253: { name: "Citi Field", short: "CITI FIELD", city: "Queens, NY" },
 };
 
+export function getVenueName(venueZoneId: number): string {
+  return VENUES[venueZoneId as VenueZoneId]?.name ?? `Zone ${venueZoneId}`;
+}
+
 function apiDateParts(value?: string | null) {
   if (!value) return null;
   const [datePart, timePart = ""] = value.split("T");
