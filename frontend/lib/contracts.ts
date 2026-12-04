@@ -25,7 +25,6 @@ export type DemandBucket = {
 
 export type SimulateOptions = {
   event_types: Record<string, string[]>;
-  rain: string[];
 };
 
 export type SimulationResponse = {

@@ -126,7 +126,6 @@ function EventDetail({ event, buckets, loading, error }: { event: VenueEvent | n
 function friendlyWarning(warning: string) {
   const messages: Record<string, string> = {
     low_data_event_type: "This venue and event type has limited training examples. Treat the curve as exploratory.",
-    temp_outside_training: "The selected temperature is outside the model’s common training range.",
     school_holidays_unknown: "The event is after 2025; school holiday context is unavailable.",
   };
   return messages[warning] ?? warning.replaceAll("_", " ");
@@ -135,13 +134,12 @@ function friendlyWarning(warning: string) {
 const DEFAULT_SIM_VENUE: VenueZoneId = 93;
 const DEFAULT_SIM_END = "2025-10-11T22:30";
 
-function SimulationForm({ options, result, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; result: SimulationResponse | null; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: string | null; temp_f: number | null }) => Promise<string | null>; onReset: () => void }) {
+function SimulationForm({ options, result, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; result: SimulationResponse | null; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: boolean }) => Promise<string | null>; onReset: () => void }) {
   const [venueId, setVenueId] = useState<VenueZoneId>(DEFAULT_SIM_VENUE);
   const [eventType, setEventType] = useState("");
   const [eventEnd, setEventEnd] = useState(DEFAULT_SIM_END);
   const [attendance, setAttendance] = useState("");
-  const [rain, setRain] = useState("");
-  const [temperature, setTemperature] = useState("");
+  const [rain, setRain] = useState(false);
   const [formError, setFormError] = useState("");
   const eventTypes = options?.event_types[String(venueId)] ?? [];
 
@@ -155,8 +153,7 @@ function SimulationForm({ options, result, resultError, busy, onSubmit, onReset 
     setEventType(defaultTypes[0] ?? "");
     setEventEnd(DEFAULT_SIM_END);
     setAttendance("");
-    setRain("");
-    setTemperature("");
+    setRain(false);
     setFormError("");
     onReset();
   }
@@ -169,8 +166,7 @@ function SimulationForm({ options, result, resultError, busy, onSubmit, onReset 
       event_type: eventType,
       estimated_event_end: eventEnd,
       attendance: attendance.trim() ? Number(attendance) : null,
-      rain: rain || null,
-      temp_f: temperature.trim() ? Number(temperature) : null,
+      rain,
     });
     if (errorMessage) setFormError(errorMessage);
   }
@@ -183,8 +179,7 @@ function SimulationForm({ options, result, resultError, busy, onSubmit, onReset 
         <label className="field"><span>EVENT TYPE</span><select value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={!eventTypes.length}>{eventTypes.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase())}</option>)}</select></label>
         <label className="field"><span>ESTIMATED EVENT END <b>REQUIRED</b></span><input type="datetime-local" required value={eventEnd} onChange={(event) => setEventEnd(event.target.value)}/><small>Use New York local time.</small></label>
         <label className="field"><span>ATTENDANCE <em>OPTIONAL</em></span><input type="number" min="1" max={venueId === 181 ? 19000 : 42000} placeholder="Use model default" value={attendance} onChange={(event) => setAttendance(event.target.value)}/></label>
-        <label className="field"><span>RAIN <em>OPTIONAL</em></span><select value={rain} onChange={(event) => setRain(event.target.value)}><option value="">Use model default</option>{(options?.rain ?? ["none", "light", "heavy"]).map((value) => <option key={value} value={value}>{value[0].toUpperCase()+value.slice(1)}</option>)}</select></label>
-        <label className="field"><span>TEMPERATURE <em>OPTIONAL · °F</em></span><div className="input-suffix"><input type="number" min="0" max="105" step="0.1" placeholder="Use venue-month median" value={temperature} onChange={(event) => setTemperature(event.target.value)}/><span>°F</span></div></label>
+        <div className="field"><span>RAIN</span><div className="venue-switch" role="group" aria-label="Rain">{([false, true] as const).map((value) => <button key={String(value)} type="button" aria-pressed={rain === value} className={rain === value ? "venue-selected" : ""} onClick={() => setRain(value)}>{value ? "Raining" : "Not raining"}</button>)}</div></div>
       </div>
       {formError && <div className="inline-error" role="alert">{formError}</div>}
       <div className="sim-submit-row"><span><Icon name="info" size={15}/> Missing optional values fall back automatically.</span><div className="sim-actions"><button type="button" className="secondary-button" onClick={handleReset}>Reset</button><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div></div>
@@ -304,8 +299,7 @@ export default function DashboardPage() {
     event_type: string;
     estimated_event_end: string;
     attendance: number | null;
-    rain: string | null;
-    temp_f: number | null;
+    rain: boolean;
   }) => {
     const requestId = ++simRequestRef.current;
     setSimulation(null);

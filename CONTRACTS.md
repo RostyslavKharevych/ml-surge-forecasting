@@ -52,11 +52,11 @@ The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the 
 3. **`POST /simulate`**
    - Accepts scenario inputs:
      - Required: `venue_zone_id` (`181` | `93`), `event_type` (allowed per venue, see `GET /simulate/options`), `estimated_event_end` (naive `America/New_York` datetime)
-     - Optional: `attendance` (default: none), `rain` (`none` | `light` | `heavy`, default `none`), `temp_f` (default: venue–month median)
+     - Optional: `attendance` (default: none), `rain` (`true` → 1.0 mm/h, `false` or omitted → 0.0). `temp_f` is not an input: it is always the venue–month training median
    - Returns the 8-bucket predicted curve (`mins_since_end`, `time_bin`, `baseline`, `predicted`, `surge_predicted`; `baseline` is a typical venue–weekday–slot value) plus `is_weekend`, `precipitation_mm`, `defaults_used`, `warnings`.
-   - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, or `temp_f` outside 0 … 105 return `422`.
+   - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, a non-boolean `rain`, or unknown fields (e.g. `temp_f`) return `422`.
 4. **`GET /simulate/options`**
-   - Returns the allowed `event_type` values per venue and the `rain` levels, for building the demo's inputs.
+   - Returns the allowed `event_type` values per venue, for building the demo's inputs.
 
 ### `GET /metrics`
 Returns frozen Contract 2 model benchmarks, Test Mean `|TreeSHAP|` feature importances, and held-out 2025 evaluation slices for the frontend Model Evaluation view.

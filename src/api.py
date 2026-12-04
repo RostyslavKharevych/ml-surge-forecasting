@@ -34,8 +34,7 @@ class Scenario(BaseModel):
     event_type: str
     estimated_event_end: str
     attendance: int | None = None
-    rain: str | None = None
-    temp_f: float | None = None
+    rain: bool | None = None
 
 
 @app.exception_handler(simulate.ScenarioError)
@@ -80,7 +79,7 @@ def simulate_scenario(scenario: Scenario):
 
 @app.get("/simulate/options")
 def simulate_options():
-    return {"event_types": simulate.EVENT_TYPES, "rain": list(simulate.RAIN_MM)}
+    return {"event_types": simulate.EVENT_TYPES}
 
 
 @app.get("/metrics")
