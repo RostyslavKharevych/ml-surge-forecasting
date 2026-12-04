@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from scripts.export_zone_history import build_history
+from scripts.export_zone_history import build_history, interim_manifest
 
 
 def frames():
@@ -34,3 +34,10 @@ def test_partial_zone_coverage(tmp_path):
     pd.DataFrame({'pickup_datetime':pd.to_datetime([]),'PULocationID':pd.Series(dtype=int)}).to_parquet(path)
     b=build_history([{'path':str(path),'month':'2025-07','zones':[253]}],*frames())['events']['test']['buckets'][0]
     assert b['counts']=={'253':0,'93':None}
+
+
+def test_interim_manifest_covers_configured_zones(tmp_path):
+    for name in ['venue_trips_2025-02.parquet','venue_trips_2025-01.parquet','venue_trips_2024-12.parquet','cleaned_venue_trips_2025-01.parquet']:
+        (tmp_path/name).touch()
+    m = interim_manifest(tmp_path, zones=[93,253])
+    assert m == [{'path':str(tmp_path/f'venue_trips_2025-0{i}.parquet'),'month':f'2025-0{i}','zones':[93,253]} for i in (1,2)]

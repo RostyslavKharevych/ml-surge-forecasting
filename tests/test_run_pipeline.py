@@ -24,6 +24,11 @@ class RunPipelineTests(unittest.TestCase):
                 "src.processing.clean_tlc",
                 "src.features.features",
                 "src.features.dataset",
+                "src.models.train",
+                "src.models.holdout",
+                "src.models.export",
+                "src.models.serving_artifacts",
+                "scripts.export_zone_history",
             ],
         )
         self.assertEqual(steps[0].args, ("--years", "2024", "2025", "--delete-raw"))
@@ -33,6 +38,7 @@ class RunPipelineTests(unittest.TestCase):
         self.assertEqual(steps[6].args, ("--year", "2025"))
         self.assertEqual(steps[6].allowed_exit_codes, frozenset({0, 2}))
         self.assertEqual(steps[8].args, ("--years", "2024", "2025"))
+        self.assertEqual(steps[-1].args, ("--from-interim",))
 
     def test_skip_and_keep_raw_flags(self):
         cached = build_steps(skip_tlc=True, skip_scrape=True)
@@ -42,6 +48,11 @@ class RunPipelineTests(unittest.TestCase):
                 "src.processing.clean_tlc",
                 "src.features.features",
                 "src.features.dataset",
+                "src.models.train",
+                "src.models.holdout",
+                "src.models.export",
+                "src.models.serving_artifacts",
+                "scripts.export_zone_history",
             ],
         )
 
@@ -102,5 +113,14 @@ class RunPipelineTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(
             [cmd[2] for cmd in invoked],
-            ["src.processing.clean_tlc", "src.features.features", "src.features.dataset"],
+            [
+                "src.processing.clean_tlc",
+                "src.features.features",
+                "src.features.dataset",
+                "src.models.train",
+                "src.models.holdout",
+                "src.models.export",
+                "src.models.serving_artifacts",
+                "scripts.export_zone_history",
+            ],
         )

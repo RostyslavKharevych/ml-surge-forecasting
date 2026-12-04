@@ -22,7 +22,7 @@ Where:
 ml-surge-forecasting/
 ├── CONTRACTS.md                  # Locked handoff schemas (Steps 1-4)
 ├── scripts/
-│   ├── run_pipeline.py           # One-command Step 1 data pipeline runner
+│   ├── run_pipeline.py           # One-command full rebuild (data → models → artifacts → map)
 │   └── dev/                      # Diagnostic inspection scripts
 ├── data/
 │   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
@@ -90,37 +90,19 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Run the Data Pipeline (Step 1)
+### 2. Run the Full Pipeline
 
-**One-Command Full Pipeline** (ingests 2024–2025 TLC trips with `--delete-raw`, weather, Citi Field, Barclays, ESPN/tour box scores, cleans trips, and builds `data/processed/model_dataset.parquet`):
+One command rebuilds everything: ingestion (2024–2025 TLC trips with `--delete-raw`, weather, Citi Field, Barclays, ESPN/tour box scores) → cleaning → features → `data/processed/model_dataset.parquet` → model training → held-out evaluation → Contract 2 export → serving artifacts → `frontend/public/maps/history.json`:
 ```bash
 python -m scripts.run_pipeline
 ```
 
-**Fast Rebuild from Cached Interim Files** (~5 seconds when raw/interim files are already present):
+Rebuild from local data only (no downloads or scraping):
 ```bash
 python -m scripts.run_pipeline --skip-tlc --skip-scrape
 ```
 
-<details>
-<summary>Modular individual commands (if running steps separately)</summary>
-
-```bash
-python -m src.ingestion.tlc --years 2024 2025 --delete-raw
-python -m src.ingestion.weather
-python -m src.ingestion.citi_field_ingest --years 2024 2025
-python -m src.ingestion.barclays_discovery --year 2024
-python -m src.ingestion.barclays_ingest --year 2024
-python -m src.ingestion.barclays_discovery --year 2025
-python -m src.ingestion.barclays_ingest --year 2025
-python -m src.ingestion.box_scores
-python -m src.ingestion.tour_boxscores --years 2024 2025
-python -m src.processing.clean_tlc
-python -m src.features.features
-python -m src.features.dataset
-```
-
-</details>
+Each stage is a plain module (`python -m src.models.train`, etc.); `scripts/run_pipeline.py` lists them in order; see [modeling-preparation.md](docs/modeling-preparation.md) and [historical-map.md](docs/historical-map.md) for per-stage details.
 
 ### 3. Contract 1 Dataset Output
 
