@@ -11,7 +11,7 @@ import shap
 from sklearn.linear_model import Ridge
 from xgboost import XGBRegressor
 
-from src.config import PROCESSED_DATA_DIR, VENUE_CONFIG
+from src.config import PROCESSED_DATA_DIR, VENUE_ZONE_IDS
 from src.features.baseline import affected_slots
 from src.features.features import consolidate_demand_matrices
 from src.features.modeling import TARGET, chronological_split, predictor_frame
@@ -22,7 +22,6 @@ from src.models.inference import load_bundle
 from src.models.train import XGB_FIXED_PARAMS
 from src.processing.events import is_holiday, load_events
 
-ZONES = {venue: int(cfg["core_zone"]) for venue, cfg in VENUE_CONFIG.items()}
 EVENT_COLUMNS = ["event_id", "venue_zone_id", "event_type", "event_start", "event_end", "end_time_basis",
                  "attendance", "is_weekend", "precipitation_mm", "temp_f"]
 XGB_SELECTED_PARAMS = {"max_depth": 3, "n_estimators": 250}
@@ -41,7 +40,7 @@ def event_rows(event_dataset, event_ids):
               .join(rows.groupby("event_id").agg(precipitation_mm=("precipitation_mm", "max"),
                                                  temp_f=("temp_f", "median")))
               .reset_index())
-    events["venue_zone_id"] = events.venue.map(ZONES)
+    events["venue_zone_id"] = events.venue.map(VENUE_ZONE_IDS)
     return events[EVENT_COLUMNS].sort_values("event_id").reset_index(drop=True)
 
 
@@ -50,10 +49,10 @@ def typical_baseline(demand, events):
     (not an Affected Slot, not a holiday)."""
     clean = demand[~affected_slots(demand, events) & ~is_holiday(demand.timestamp_15m)]
     ts = clean.timestamp_15m
-    table = (clean.groupby([clean.venue.map(ZONES).rename("venue_zone_id"), ts.dt.day_of_week.rename("day_of_week"),
+    table = (clean.groupby([clean.venue.map(VENUE_ZONE_IDS).rename("venue_zone_id"), ts.dt.day_of_week.rename("day_of_week"),
                             ts.dt.strftime("%H:%M").rename("slot")])
              .weighted_demand.median().rename("y_baseline").reset_index())
-    expected = len(ZONES) * 7 * 96
+    expected = len(VENUE_ZONE_IDS) * 7 * 96
     if len(table) != expected or table.y_baseline.isna().any():
         raise ValueError(f"typical baseline needs {expected} complete slots, got {len(table)}")
     return table
@@ -64,9 +63,9 @@ def temp_defaults(split_rows, weather):
     Archive buckets rather than training Event rows: Citi Field has no training Events Nov–Feb."""
     train = split_rows[split_rows.split == "train"].time_bin
     window = weather[weather.timestamp_15m.between(train.min(), train.max())]
-    medians = window.groupby([window.venue.map(ZONES), window.timestamp_15m.dt.month]).temp_f.median()
+    medians = window.groupby([window.venue.map(VENUE_ZONE_IDS), window.timestamp_15m.dt.month]).temp_f.median()
     defaults = {str(zone): {str(month): float(medians[(zone, month)]) for month in range(1, 13)}
-                for zone in ZONES.values()}
+                for zone in VENUE_ZONE_IDS.values()}
     return {"temp_f": defaults}
 
 

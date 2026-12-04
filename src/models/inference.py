@@ -6,6 +6,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from src.config import VENUE_ZONE_IDS
 from src.features.modeling import BUCKETS, predictor_frame
 
 
@@ -42,8 +43,8 @@ def predict_event_curve(bundle, *, venue_zone_id, event_type, estimated_event_en
     baseline: optional DataFrame with matching time_bin and y_baseline. Required
         only for total demand, never used as a surge predictor.
     """
-    if venue_zone_id not in (189, 253):
-        raise ValueError("venue_zone_id must be 189 (Barclays) or 253 (Citi Field)")
+    if venue_zone_id not in VENUE_ZONE_IDS.values():
+        raise ValueError(f"venue_zone_id must be one of {VENUE_ZONE_IDS}")
     if not isinstance(event_type, str) or not event_type.strip():
         raise ValueError("event_type is required")
     end = pd.Timestamp(estimated_event_end)

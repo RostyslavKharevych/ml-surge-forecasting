@@ -1,6 +1,6 @@
 # SurgeEgress: ML Surge Forecasting
 
-Forecasting post-event rideshare demand surges (Uber/Lyft HVFHV) in New York City around **Barclays Center** (TLC Zone `189`, spillover `{49, 61, 62, 97, 181, 190}` at `0.25`) and **Citi Field** (TLC Zone `253`, spillover `{93}` at `0.75`) using NYC TLC trip records, event schedules, and Open-Meteo weather data.
+Forecasting post-event rideshare demand surges (Uber/Lyft HVFHV) in New York City around **Barclays Center** (core TLC Zone `181` at `0.8`, spillover `{189, 97}` at `0.8` and `{25, 106}` at `0.25`) and **Citi Field** (core TLC Zone `93` at `0.9`, spillover `{253}` at `0.9` and `{57}` at `0.25`) using NYC TLC trip records, event schedules, and Open-Meteo weather data.
 
 ---
 
@@ -107,8 +107,8 @@ Each stage is a plain module (`python -m src.models.train`, etc.); `scripts/run_
 ### 3. Contract 1 Dataset Output
 
 `src.features.dataset` produces both `data/processed/event_dataset.parquet` and the Contract 1 modeling handoff table `data/processed/model_dataset.parquet`:
-- **Coverage:** **492 events** (**3,936 rows**, 8 buckets per event from `-30` to `+75` min relative to `event_end`) across **Barclays Center** (`venue_zone_id = 189`: 323 events / 2,584 rows) and **Citi Field** (`venue_zone_id = 253`: 169 events / 1,352 rows).
-- **Validation Split:** Grouped chronologically by `event_start` (**~65% Train / 15% Validation / 20% Test** — 320 train / 74 val / 98 test events), keeping each event curve together. Forecast-time input limitations are documented in the modeling guide below.
+- **Coverage:** **493 events** (**3,944 rows**, 8 buckets per event from `-30` to `+75` min relative to `event_end`) across **Barclays Center** (`venue_zone_id = 181`: 324 events / 2,592 rows) and **Citi Field** (`venue_zone_id = 93`: 169 events / 1,352 rows).
+- **Validation Split:** Grouped chronologically by `event_start` (**~65% Train / 15% Validation / 20% Test** — 320 train / 74 val / 99 test events), keeping each event curve together. Forecast-time input limitations are documented in the modeling guide below.
 - See [CONTRACTS.md](CONTRACTS.md) for exact column types and downstream interfaces.
 
 ### 4. Run Tests

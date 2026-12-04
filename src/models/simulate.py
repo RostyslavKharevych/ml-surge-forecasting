@@ -4,12 +4,12 @@ import json
 
 import pandas as pd
 
-from src.config import ARTIFACTS_DIR, VENUE_CONFIG
+from src.config import ARTIFACTS_DIR, VENUE_ZONE_IDS
 from src.features.baseline import prediction_buckets
 from src.features.modeling import WEEKEND_DAYS
 from src.models.inference import load_bundle, predict_event_curve
 
-BARCLAYS, CITI_FIELD = (VENUE_CONFIG[venue]["core_zone"] for venue in ("barclays", "citi_field"))
+BARCLAYS, CITI_FIELD = VENUE_ZONE_IDS["barclays"], VENUE_ZONE_IDS["citi_field"]
 EVENT_TYPES = {BARCLAYS: ("basketball", "concert", "family_show", "circus", "comedy"),
                CITI_FIELD: ("baseball", "concert")}
 RAIN_MM = {"none": 0.0, "light": 0.5, "heavy": 3.7}

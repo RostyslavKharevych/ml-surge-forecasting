@@ -4,12 +4,12 @@ Event explorer uses static files in `frontend/public/maps/`, deployable with Ver
 
 ## Populate counts
 
-The current export is populated from the six official NYC TLC FHVHV monthly files for July–December 2025, downloaded from `https://d37ci6vzurychx.cloudfront.net/trip-data/`. The raw files and coverage manifest are local and ignored under `data/raw/tlc/2025/`. It covers all 98 displayed events, 784 intervals, and 4,248 zone counts without missing values. Nine venue-month sample intervals were independently checked against raw-file filters. Do not declare a month/zone covered if its file is partial.
+The current export is populated by `python -m scripts.run_pipeline` (`--from-interim`) from the July–December 2025 NYC TLC FHVHV monthly files, downloaded from `https://d37ci6vzurychx.cloudfront.net/trip-data/`. It covers all 99 displayed events, 792 intervals, and 3,448 zone counts without missing values. Do not declare a month/zone covered if its file is partial.
 
 Create a local JSON manifest, e.g.:
 
 ```json
-[{"path":"data/raw/tlc/fhvhv_tripdata_2025-07.parquet","month":"2025-07","zones":[189,49,61,62,97,181,190,253,93]}]
+[{"path":"data/raw/tlc/fhvhv_tripdata_2025-07.parquet","month":"2025-07","zones":[181,189,97,25,106,93,253,57]}]
 ```
 
 From repository root run:
@@ -26,4 +26,4 @@ Commit the resulting `frontend/public/maps/history.json` and redeploy. To create
 
 ## Boundaries
 
-`taxi-zones.geojson` is the nine configured zones extracted from NYC Open Data's Taxi Zones dataset `8meu-9t5y` (downloaded 2026-11-30). It retains the official MultiPolygon geometry. `venues.json` is generated from src/config.py. Regenerate these if the project's zone configuration changes. The SVG uses a locally scaled longitude/latitude projection, includes polygon holes, and plots the configured venue coordinates as stars. Hover, focus or tap zones to inspect the linked count table.
+`taxi-zones.geojson` is all NYC taxi zones from NYC Open Data's Taxi Zones dataset `8meu-9t5y` (downloaded 2026-11-30), with the official MultiPolygon geometry. The source labels two Corona polygons `56`; the second (smaller) one is TLC zone `57` and is relabelled. `venues.json` is generated from src/config.py. Regenerate these if the project's zone configuration changes. The SVG uses a locally scaled longitude/latitude projection, includes polygon holes, and plots the configured venue coordinates as stars. Hover, focus or tap zones to inspect the linked count table.

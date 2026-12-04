@@ -1,4 +1,4 @@
-export type VenueZoneId = 189 | 253;
+export type VenueZoneId = 181 | 93;
 
 export type VenueEvent = {
   event_id: string;
@@ -37,8 +37,8 @@ export type SimulationResponse = {
 };
 
 export const VENUES: Record<VenueZoneId, { name: string; short: string; city: string }> = {
-  189: { name: "Barclays Center", short: "BARCLAYS", city: "Brooklyn, NY" },
-  253: { name: "Citi Field", short: "CITI FIELD", city: "Queens, NY" },
+  181: { name: "Barclays Center", short: "BARCLAYS", city: "Brooklyn, NY" },
+  93: { name: "Citi Field", short: "CITI FIELD", city: "Queens, NY" },
 };
 
 export function getVenueName(venueZoneId: number): string {

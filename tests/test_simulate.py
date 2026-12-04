@@ -27,15 +27,15 @@ class Model:
 def tiny_artifacts():
     slots = pd.date_range("2025-01-01", periods=96, freq="15min").strftime("%H:%M")
     baseline = pd.DataFrame([dict(venue_zone_id=zone, day_of_week=day, slot=slot, y_baseline=float(10 * day))
-                             for zone in (189, 253) for day in range(7) for slot in slots])
+                             for zone in (181, 93) for day in range(7) for slot in slots])
     months = {str(month): 50.0 + month for month in range(1, 13)}
     citi = {month: temp + 10.0 for month, temp in months.items()}
     return {"bundle": {"preprocessor": Preprocessor(), "model": Model(),
                        "feature_names": ["precipitation_mm", "temp_f"]},
-            "baseline": baseline, "defaults": {"temp_f": {"189": months, "253": citi}}}
+            "baseline": baseline, "defaults": {"temp_f": {"181": months, "93": citi}}}
 
 
-SATURDAY_CONCERT = dict(venue_zone_id=189, event_type="concert", estimated_event_end="2025-03-01 22:05")
+SATURDAY_CONCERT = dict(venue_zone_id=181, event_type="concert", estimated_event_end="2025-03-01 22:05")
 
 
 class SimulateTests(unittest.TestCase):
@@ -72,7 +72,7 @@ class SimulateTests(unittest.TestCase):
         result = self.run_scenario(rain="light")
         self.assertTrue(all(b["surge_predicted"] == 53.0 for b in result["buckets"]))  # March
         self.assertEqual(result["precipitation_mm"], 0.5)
-        citi = self.run_scenario(venue_zone_id=253, event_type="baseball")
+        citi = self.run_scenario(venue_zone_id=93, event_type="baseball")
         self.assertTrue(all(b["surge_predicted"] == 63.0 for b in citi["buckets"]))
 
     def test_is_weekend_is_fri_to_sun_from_end(self):
@@ -80,7 +80,7 @@ class SimulateTests(unittest.TestCase):
         self.assertEqual(self.run_scenario(estimated_event_end="2025-03-04 22:00")["is_weekend"], 0)
 
     def test_invalid_scenarios_raise_scenario_error(self):
-        cases = [dict(event_type="baseball"), dict(venue_zone_id=253, event_type="basketball"),
+        cases = [dict(event_type="baseball"), dict(venue_zone_id=93, event_type="basketball"),
                  dict(venue_zone_id=999), dict(attendance=0), dict(attendance=19_001), dict(attendance=1.5),
                  dict(attendance=True), dict(temp_f=-1.0), dict(temp_f=105.5), dict(temp_f=math.nan), dict(temp_f="20"),
                  dict(rain="drizzle"), dict(estimated_event_end="not a date"),
@@ -94,11 +94,11 @@ class SimulateTests(unittest.TestCase):
             self.run_scenario(event_type="baseball")
 
     def test_capacity_is_per_venue(self):
-        result = self.run_scenario(venue_zone_id=253, event_type="baseball", attendance=42_000)
+        result = self.run_scenario(venue_zone_id=93, event_type="baseball", attendance=42_000)
         self.assertEqual(len(result["buckets"]), len(BUCKETS))
 
     def test_warnings(self):
-        self.assertEqual(self.run_scenario(venue_zone_id=253)["warnings"], ["low_data_event_type"])
+        self.assertEqual(self.run_scenario(venue_zone_id=93)["warnings"], ["low_data_event_type"])
         self.assertEqual(self.run_scenario(temp_f=95.0)["warnings"], ["temp_outside_training"])
         self.assertEqual(self.run_scenario(temp_f=12.0)["warnings"], ["temp_outside_training"])
         self.assertEqual(self.run_scenario(estimated_event_end="2026-01-03 22:00")["warnings"],

@@ -1,6 +1,7 @@
 """Chronological venue transfer and frozen-model diagnostics; no tuning/artifact writes."""
 
 import argparse
+from itertools import permutations
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ from lightgbm import LGBMRegressor
 from sklearn.linear_model import Ridge
 from xgboost import XGBRegressor
 
+from src.config import VENUE_ZONE_IDS
 from src.features.modeling import TARGET, chronological_split, make_preprocessor, predictor_frame
 from src.models.evaluate import compute_metrics, compute_r2, peak_errors, rmse_improvement
 from src.models.holdout import LGBM_PARAMS, RIDGE_PARAMS
@@ -43,7 +45,7 @@ def score_groups(rows, predictions, group):
 def cross_venue_transfer(data):
     rows = chronological_split(data)
     summary, samples = [], []
-    for source, target in [(189, 253), (253, 189)]:
+    for source, target in permutations(VENUE_ZONE_IDS.values(), 2):
         train = rows[(rows.split == "train") & (rows.venue_zone_id == source)]
         prep = make_preprocessor()
         X_train = prep.fit_transform(predictor_frame(train))

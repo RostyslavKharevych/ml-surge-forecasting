@@ -95,13 +95,13 @@ from src.models.inference import load_bundle, predict_event_curve
 
 bundle = load_bundle("data/artifacts/model.joblib")
 curve = predict_event_curve(
-    bundle, venue_zone_id=189, event_type="concert",
+    bundle, venue_zone_id=181, event_type="concert",
     estimated_event_end="2025-12-29 22:07", attendance_est=None,
     weather=weather_forecast,
 )
 ```
 
-Supply venue (189/253), event type, a naive America/New_York estimated end, expected
+Supply venue (181/93), event type, a naive America/New_York estimated end, expected
 attendance or explicit None, and weather with exactly eight matching `time_bin`,
 `precipitation_mm` (hourly mm), `temp_f` rows. The example floors end to 22:00 and
 needs timestamps 21:30–23:15. Calendar/rain features are derived, never guessed.

@@ -17,7 +17,7 @@ class ArtifactTests(unittest.TestCase):
     def setUpClass(cls):
         cls.temp = tempfile.TemporaryDirectory()
         cls.folder = Path(cls.temp.name)
-        cls.data = pd.concat([curve(day, venue=189 if i % 2 == 0 else 253,
+        cls.data = pd.concat([curve(day, venue=181 if i % 2 == 0 else 93,
                                     attendance=100 + i).assign(surge_delta=float(i - 10))
                               for i, day in enumerate(pd.date_range("2025-01-01", periods=20))], ignore_index=True)
         cls.dataset = cls.folder / "dataset.parquet"
@@ -50,7 +50,7 @@ class ArtifactTests(unittest.TestCase):
     def test_serialization_ordering_and_complete_inference(self):
         event = self.data.iloc[-8:].copy()
         end = event.time_bin.iloc[0] + pd.Timedelta(minutes=30)
-        kwargs = dict(venue_zone_id=253, event_type="concert", estimated_event_end=end,
+        kwargs = dict(venue_zone_id=93, event_type="concert", estimated_event_end=end,
                       attendance_est=119, weather=event[["time_bin", "temp_f", "precipitation_mm"]])
         inferred = predict_event_curve(self.bundle, **kwargs)
         self.assertEqual(inferred.mins_since_end.tolist(), list(BUCKETS))
@@ -58,7 +58,7 @@ class ArtifactTests(unittest.TestCase):
         np.testing.assert_array_equal(inferred.surge_delta_pred, predict_rows(self.bundle, event))
         restored = load_bundle(self.output / "model.joblib")
         np.testing.assert_array_equal(predict_rows(restored, event[event.columns[::-1]]), inferred.surge_delta_pred)
-        np.testing.assert_array_equal(predict_rows(restored, event.assign(venue_zone_id=253.0)),
+        np.testing.assert_array_equal(predict_rows(restored, event.assign(venue_zone_id=93.0)),
                                       inferred.surge_delta_pred)
         broken = dict(self.bundle, feature_names=self.bundle["feature_names"][::-1])
         with self.assertRaises(ValueError):

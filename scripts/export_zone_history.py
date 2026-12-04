@@ -1,7 +1,7 @@
 """Export small static event-window pickup counts from complete monthly TLC files.
 
 Manifest: [{"path":"/path/month.parquet", "month":"2025-07",
-            "zones":[189,49,61,62,97,181,190,253,93]}]
+            "zones":[181,189,97,25,106,93,253,57]}]
 Only declare a zone if the file contains ALL its trips for that month.
 --from-interim builds this manifest from data/interim/venue_trips_2025-*.parquet,
 which src.ingestion.tlc filters by zone only, so each is complete for every configured zone.
