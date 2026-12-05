@@ -51,8 +51,8 @@ A Tuesday afternoon baseball game at Citi Field and a sold-out Saturday night co
 
 ### In-Scope
 * **Anchor Venues (2024–2025):**
-  * **Citi Field / Flushing Meadows (Primary Zone `253` | Spillover `93`):** An outdoor stadium with dedicated parking and rideshare staging lots.
-  * **Barclays Center / Atlantic Ave (Primary Zone `189` | Spillover `49, 61, 62, 97, 181, 190`):** A dense indoor arena atop a major subway hub with heavy background street traffic.
+  * **Citi Field / Flushing Meadows (Primary Zone `93` | Spillover `253`, `57`):** An outdoor stadium with dedicated parking and rideshare staging lots.
+  * **Barclays Center / Atlantic Ave (Primary Zone `181` | Spillover `189, 97, 25, 106`):** A dense indoor arena atop a major subway hub with heavy background street traffic.
 * **Time Granularity:** 15-minute intervals spanning $t_{\text{end}} - 30\text{ min}$ to $t_{\text{end}} + 90\text{ min}$ (capturing the pre-end trickle and the 45–60 minute post-event exit curve).
 * **Candidate Models:**
   1. **Baseline 0 (Naive Persistence):** $`\hat{y}_t = y_{t-1}`$

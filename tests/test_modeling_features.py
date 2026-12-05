@@ -11,9 +11,9 @@ from src.features.modeling import (
 )
 
 
-def curve(day, venue=189, event_type="concert", attendance=100):
+def curve(day, venue=181, event_type="concert", attendance=100):
     start = pd.Timestamp(day) + pd.Timedelta(hours=19)
-    prefix = "BARCLAYS" if venue == 189 else "CITI_FIELD"
+    prefix = "BARCLAYS" if venue == 181 else "CITI_FIELD"
     return pd.DataFrame({
         "event_id": f"{prefix}_{start:%Y%m%d_%H%M}",
         "venue_zone_id": venue, "event_type": event_type,
@@ -53,7 +53,7 @@ class ModelingFeaturesTests(unittest.TestCase):
             curve("2024-01-01", attendance=100),
             curve("2024-01-02", attendance=300),
             curve("2024-01-03", event_type="basketball", attendance=900),
-            curve("2024-01-04", venue=253, attendance=2000),
+            curve("2024-01-04", venue=93, attendance=2000),
         ], ignore_index=True)
         transform = CurveFeatures().fit(train)
         future = pd.concat([
@@ -84,7 +84,7 @@ class ModelingFeaturesTests(unittest.TestCase):
         joblib.dump(prep, buffer)
         buffer.seek(0)
         restored = joblib.load(buffer)
-        inference = predictor_frame(curve("2025-01-01", venue=253, event_type="unseen", attendance=pd.NA))
+        inference = predictor_frame(curve("2025-01-01", venue=93, event_type="unseen", attendance=pd.NA))
         self.assertTrue(np.isfinite(restored.transform(inference)).all())
         self.assertEqual(restored.transform(inference).shape[1], expected.shape[1])
         np.testing.assert_array_equal(expected, restored.transform(predictor_frame(train)))
@@ -98,7 +98,7 @@ class ModelingFeaturesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prep.transform(data.assign(mins_since_end=90))
         with self.assertRaises(ValueError):
-            prep.transform(data.assign(venue_zone_id=189.5))
+            prep.transform(data.assign(venue_zone_id=181.5))
 
 
 if __name__ == "__main__":

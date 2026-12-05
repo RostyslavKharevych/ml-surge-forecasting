@@ -317,10 +317,13 @@ class HolidayHelperTests(unittest.TestCase):
 
 class ConfigAndTimestampFallbackTests(unittest.TestCase):
     def test_canonical_prd_zones_and_timestamp_fallback(self):
-        self.assertEqual(VENUE_CONFIG["citi_field"]["core_zone"], 253)
-        self.assertEqual(VENUE_CONFIG["citi_field"]["spillover_zones"], {93: 0.75})
-        self.assertEqual(VENUE_CONFIG["barclays"]["core_zone"], 189)
-        self.assertEqual(ALL_INGESTION_ZONES, [49, 61, 62, 93, 97, 181, 189, 190, 253])
+        self.assertEqual(VENUE_CONFIG["citi_field"]["core_zone"], 93)
+        self.assertEqual(VENUE_CONFIG["citi_field"]["core_weight"], 0.9)
+        self.assertEqual(VENUE_CONFIG["citi_field"]["spillover_zones"], {253: 0.9, 57: 0.25})
+        self.assertEqual(VENUE_CONFIG["barclays"]["core_zone"], 181)
+        self.assertEqual(VENUE_CONFIG["barclays"]["core_weight"], 0.8)
+        self.assertEqual(VENUE_CONFIG["barclays"]["spillover_zones"], {189: 0.8, 97: 0.8, 25: 0.25, 106: 0.25})
+        self.assertEqual(ALL_INGESTION_ZONES, [25, 57, 93, 97, 106, 181, 189, 253])
         self.assertEqual(PRIMARY_TIMESTAMP_COL, "request_datetime")
         self.assertEqual(FALLBACK_TIMESTAMP_COL, "pickup_datetime")
 
@@ -328,7 +331,7 @@ class ConfigAndTimestampFallbackTests(unittest.TestCase):
             "request_datetime": [pd.NaT, "2024-07-01 19:00:00"],
             "pickup_datetime": ["2024-07-01 19:05:00", "2024-07-01 19:05:00"],
             "dropoff_datetime": ["2024-07-01 19:20:00", "2024-07-01 19:20:00"],
-            "PULocationID": [253, 93],
+            "PULocationID": [93, 57],
             "trip_miles": [3.0, 4.0],
             "trip_time": [900, 900],
             "base_passenger_fare": [15.0, 20.0],
@@ -341,4 +344,4 @@ class ConfigAndTimestampFallbackTests(unittest.TestCase):
             "citi_field",
             VENUE_CONFIG["citi_field"],
         )
-        self.assertAlmostEqual(agg["weighted_demand"].sum(), 1.75)
+        self.assertAlmostEqual(agg["weighted_demand"].sum(), 0.9 + 0.25)  # core_weight + spillover

@@ -3,8 +3,8 @@
   "comparison_model": "ridge",
   "selection_reason": "Validation RMSE, peak reconstruction, and Contract 2; Ridge has slightly lower test RMSE.",
   "fit_split": "train only: 320 events / 2560 rows",
-  "prediction_split": "test only: 98 events / 784 rows",
-  "prediction_start": "2025-07-20 14:00:00",
+  "prediction_split": "test only: 99 events / 792 rows",
+  "prediction_start": "2025-07-19 18:30:00",
   "prediction_end": "2025-12-29 23:15:00",
   "coverage_note": "Not full-year 2025. Training and validation predictions are excluded.",
   "supported_offsets": [
@@ -42,7 +42,7 @@
     "min_child_samples": 64,
     "n_estimators": 250
   },
-  "dataset_sha256": "19300eafae088877e5be45ecea72b70e5ff7c2ea84c1157446fc983584727b0b",
+  "dataset_sha256": "ab74022b9d9dee4434dd05cad8d9fa743c5685570d0792885096d54d62df85b6",
   "versions": {
     "numpy": "2.5.5",
     "scipy": "1.18.1",

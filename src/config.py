@@ -21,24 +21,28 @@ TIME_INTERVAL = "15min"
 VENUE_CONFIG = {
     "barclays": {
         "coordinates": (40.6826, -73.9754),  # arena (lat, lon), for Venue Weather
-        "core_zone": 189,
+        "core_zone": 181,
+        "core_weight": 0.8,
         "spillover_zones": {
-            49: 0.25,
-            62: 0.25,
-            61: 0.25,
-            97: 0.25,
-            181: 0.25,
-            190: 0.25
+            189: 0.8,
+            97: 0.8,
+            25: 0.25,
+            106: 0.25
         }
     },
     "citi_field": {
         "coordinates": (40.7571, -73.8458),
-        "core_zone": 253,
+        "core_zone": 93,
+        "core_weight": 0.9,
         "spillover_zones": {
-            93: 0.75
+            253: 0.9,
+            57: 0.25
         }
     }
 }
+
+# venue_zone_id per venue: the core zone (Contract 3)
+VENUE_ZONE_IDS = {venue: cfg["core_zone"] for venue, cfg in VENUE_CONFIG.items()}
 
 # Master list of all unique zones to ingest
 ALL_INGESTION_ZONES = sorted({

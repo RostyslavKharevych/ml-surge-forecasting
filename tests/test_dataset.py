@@ -99,7 +99,7 @@ class BuildDatasetTests(unittest.TestCase):
         model_df = to_model_dataset(self.rows)
         self.assertEqual(list(model_df.columns), MODEL_COLUMNS)
         self.assertEqual(len(model_df), len(self.rows))
-        self.assertTrue((model_df["venue_zone_id"] == 189).all())
+        self.assertTrue((model_df["venue_zone_id"] == 181).all())
         self.assertEqual(model_df["attendance_est"].dtype, pd.Int64Dtype())
         self.assertTrue((model_df["y_actual"] == 10.0).all())
         self.assertTrue((model_df["y_baseline"] == 10.0).all())

@@ -1,6 +1,6 @@
 # SurgeEgress: ML Surge Forecasting
 
-Forecasting post-event rideshare demand surges (Uber/Lyft HVFHV) in New York City around **Barclays Center** (TLC Zone `189`, spillover `{49, 61, 62, 97, 181, 190}` at `0.25`) and **Citi Field** (TLC Zone `253`, spillover `{93}` at `0.75`) using NYC TLC trip records, event schedules, and Open-Meteo weather data.
+Forecasting post-event rideshare demand surges (Uber/Lyft HVFHV) in New York City around **Barclays Center** (core TLC Zone `181` at `0.8`, spillover `{189, 97}` at `0.8` and `{25, 106}` at `0.25`) and **Citi Field** (core TLC Zone `93` at `0.9`, spillover `{253}` at `0.9` and `{57}` at `0.25`) using NYC TLC trip records, event schedules, and Open-Meteo weather data.
 
 ---
 
@@ -22,7 +22,7 @@ Where:
 ml-surge-forecasting/
 ├── CONTRACTS.md                  # Locked handoff schemas (Steps 1-4)
 ├── scripts/
-│   ├── run_pipeline.py           # One-command Step 1 data pipeline runner
+│   ├── run_pipeline.py           # One-command full rebuild (data → models → artifacts → map)
 │   └── dev/                      # Diagnostic inspection scripts
 ├── data/
 │   └── artifacts/                # Contract 2 model, holdout predictions, metrics, metadata & API tables
@@ -90,43 +90,25 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 2. Run the Data Pipeline (Step 1)
+### 2. Run the Full Pipeline
 
-**One-Command Full Pipeline** (ingests 2024–2025 TLC trips with `--delete-raw`, weather, Citi Field, Barclays, ESPN/tour box scores, cleans trips, and builds `data/processed/model_dataset.parquet`):
+One command rebuilds everything: ingestion (2024–2025 TLC trips with `--delete-raw`, weather, Citi Field, Barclays, ESPN/tour box scores) → cleaning → features → `data/processed/model_dataset.parquet` → model training → held-out evaluation → Contract 2 export → serving artifacts → `frontend/public/maps/history.json`:
 ```bash
 python -m scripts.run_pipeline
 ```
 
-**Fast Rebuild from Cached Interim Files** (~5 seconds when raw/interim files are already present):
+Rebuild from local data only (no downloads or scraping):
 ```bash
 python -m scripts.run_pipeline --skip-tlc --skip-scrape
 ```
 
-<details>
-<summary>Modular individual commands (if running steps separately)</summary>
-
-```bash
-python -m src.ingestion.tlc --years 2024 2025 --delete-raw
-python -m src.ingestion.weather
-python -m src.ingestion.citi_field_ingest --years 2024 2025
-python -m src.ingestion.barclays_discovery --year 2024
-python -m src.ingestion.barclays_ingest --year 2024
-python -m src.ingestion.barclays_discovery --year 2025
-python -m src.ingestion.barclays_ingest --year 2025
-python -m src.ingestion.box_scores
-python -m src.ingestion.tour_boxscores --years 2024 2025
-python -m src.processing.clean_tlc
-python -m src.features.features
-python -m src.features.dataset
-```
-
-</details>
+Each stage is a plain module (`python -m src.models.train`, etc.); `scripts/run_pipeline.py` lists them in order; see [modeling-preparation.md](docs/modeling-preparation.md) and [historical-map.md](docs/historical-map.md) for per-stage details.
 
 ### 3. Contract 1 Dataset Output
 
 `src.features.dataset` produces both `data/processed/event_dataset.parquet` and the Contract 1 modeling handoff table `data/processed/model_dataset.parquet`:
-- **Coverage:** **492 events** (**3,936 rows**, 8 buckets per event from `-30` to `+75` min relative to `event_end`) across **Barclays Center** (`venue_zone_id = 189`: 323 events / 2,584 rows) and **Citi Field** (`venue_zone_id = 253`: 169 events / 1,352 rows).
-- **Validation Split:** Grouped chronologically by `event_start` (**~65% Train / 15% Validation / 20% Test** — 320 train / 74 val / 98 test events), keeping each event curve together. Forecast-time input limitations are documented in the modeling guide below.
+- **Coverage:** **493 events** (**3,944 rows**, 8 buckets per event from `-30` to `+75` min relative to `event_end`) across **Barclays Center** (`venue_zone_id = 181`: 324 events / 2,592 rows) and **Citi Field** (`venue_zone_id = 93`: 169 events / 1,352 rows).
+- **Validation Split:** Grouped chronologically by `event_start` (**~65% Train / 15% Validation / 20% Test** — 320 train / 74 val / 99 test events), keeping each event curve together. Forecast-time input limitations are documented in the modeling guide below.
 - See [CONTRACTS.md](CONTRACTS.md) for exact column types and downstream interfaces.
 
 ### 4. Run Tests

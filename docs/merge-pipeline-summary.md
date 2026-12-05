@@ -8,8 +8,8 @@ Terms (capitalised) are defined in `CONTEXT.md`. The full decision log, with eve
 ## Decisions
 
 ### Zones
-- Barclays uses core zone **189**, with spillover zones 49, 61, 62, 97, 181 and 190 at weight 0.25.
-- Citi Field uses core zone **253**, with spillover zones 92 and 93 at weight 0.75.
+- Barclays uses core zone **181** (weight 0.8), with spillover zones 189 and 97 at 0.8 and 25 and 106 at 0.25.
+- Citi Field uses core zone **93** (weight 0.9), with spillover zone 253 at 0.9 and 57 at 0.25.
 - The PRD's original zones 17 and 93 were wrong and have been corrected. `src/config.py` `VENUE_CONFIG` is the source of truth.
 - Weighted Demand = core-zone pickups + weight × spillover-zone pickups, per 15-minute bucket, at Venue level.
 

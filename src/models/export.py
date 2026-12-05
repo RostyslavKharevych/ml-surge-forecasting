@@ -10,6 +10,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+from src.config import VENUE_ZONE_IDS
 from src.features.modeling import chronological_split
 from src.models.holdout import LGBM_PARAMS, RIDGE_PARAMS, evaluate_holdout
 from src.models.inference import load_bundle, predict_event_curve, predict_rows
@@ -72,7 +73,7 @@ def export_artifacts(dataset, output):
     # Explicit retrospective replay, not an assertion that historical weather was forecast available.
     examples = []
     bundle = load_bundle(output / "model.joblib")
-    for venue in [189, 253]:
+    for venue in VENUE_ZONE_IDS.values():
         event_id = test[test.venue_zone_id == venue].event_id.iloc[0]
         event = test[test.event_id == event_id].sort_values("mins_since_end")
         end_anchor = event.time_bin.iloc[0] + pd.Timedelta(minutes=30)

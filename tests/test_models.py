@@ -84,17 +84,17 @@ class EvaluationTests(unittest.TestCase):
                 compute_metrics(actual, predicted)
 
     def test_grouped_metrics_use_group_baselines(self):
-        rows = pd.DataFrame({"event_id": ["a", "b"], "venue_zone_id": [189, 253],
+        rows = pd.DataFrame({"event_id": ["a", "b"], "venue_zone_id": [181, 93],
                              "surge_delta": [-4, 10]})
         report = grouped_metrics(rows, {"zero": [0, 0], "model": [-4, 5]}, "venue_zone_id")
         model = report[report.model == "model"].set_index("venue_zone_id")
-        self.assertEqual(model.loc[189, "rmse"], 0)
-        self.assertEqual(model.loc[253, "rmse_improvement_pct"], 50)
+        self.assertEqual(model.loc[181, "rmse"], 0)
+        self.assertEqual(model.loc[93, "rmse_improvement_pct"], 50)
 
 
 class TrainingTests(unittest.TestCase):
     def test_transfer_fits_source_only_and_uses_later_target_events(self):
-        data = pd.concat([curve(day, venue=189 if i % 2 == 0 else 253,
+        data = pd.concat([curve(day, venue=181 if i % 2 == 0 else 93,
                                 attendance=(100 + i if i % 2 == 0 else 10000 + i),
                                 event_type="concert" if i % 2 == 0 else "baseball")
                           for i, day in enumerate(pd.date_range("2025-01-01", periods=20))], ignore_index=True)
@@ -116,7 +116,7 @@ class TrainingTests(unittest.TestCase):
         self.assertTrue(samples.unseen_type_events.eq(samples.eval_events).all())
         self.assertEqual(fitted[0].named_steps["features"].global_median_, 106)
         self.assertEqual(fitted[1].named_steps["features"].global_median_, 10006)
-        for prep, venue, median in zip(fitted, [189, 253], [106, 10006]):
+        for prep, venue, median in zip(fitted, [181, 93], [106, 10006]):
             categories = prep.named_steps["encode"].named_transformers_["categorical"].categories_
             self.assertEqual(categories[0].tolist(), [str(venue)])
             target = data[data.venue_zone_id != venue]

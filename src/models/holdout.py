@@ -8,6 +8,7 @@ import pandas as pd
 from lightgbm import LGBMRegressor
 from sklearn.linear_model import Ridge
 
+from src.config import VENUE_ZONE_IDS
 from src.features.modeling import TARGET, chronological_split, make_preprocessor, predictor_frame
 from src.models.evaluate import compute_metrics, grouped_metrics, peak_errors, rmse_improvement, summarize_peaks
 from src.models.train import LGBM_FIXED_PARAMS, SEED
@@ -77,7 +78,7 @@ def write_reports(result, output):
     selected = []
     errors = result["peak_events"]
     fig, axes = plt.subplots(2, 3, figsize=(15, 8), layout="constrained", sharex=True)
-    for row, venue in enumerate([189, 253]):
+    for row, venue in enumerate(VENUE_ZONE_IDS.values()):
         ranked = errors[(errors.model == "lightgbm") & (errors.venue_zone_id == venue)].sort_values(["curve_rmse", "event_id"])
         for column, (label, position) in enumerate([("best", 0), ("median", len(ranked) // 2), ("worst", -1)]):
             event = ranked.iloc[position]

@@ -119,7 +119,7 @@ class CitiFieldIngestTests(unittest.TestCase):
         self.assertEqual(len(result), 1)
         row = result.iloc[0]
         self.assertEqual(row["event_id"], "METS_20240401_1001")
-        self.assertEqual(row["venue_zone_id"], 253)
+        self.assertEqual(row["venue_zone_id"], 93)
         self.assertEqual(row["duration_minutes"], 155)
         self.assertEqual(row["attendance"], 33123)
         self.assertEqual(row["start_time_local"], "2024-04-01 13:10:00-0400")
@@ -133,7 +133,7 @@ class CitiFieldIngestTests(unittest.TestCase):
                 "event_name": "Mets vs. Braves",
                 "event_date": f"{year}-07-01",
                 "venue": "Citi Field",
-                "venue_zone_id": 253,
+                "venue_zone_id": 93,
                 "opponent": "Braves",
                 "start_time_local": f"{year}-07-01 19:10:00-0400",
                 "attendance": 35000,
@@ -146,7 +146,7 @@ class CitiFieldIngestTests(unittest.TestCase):
             events_2024 = ingest.fetch_events(2024)
             events_2025 = ingest.fetch_events(2025)
             self.assertEqual(events_2024["event_type"].value_counts().to_dict(), {"game": 1, "concert": 4})
-            self.assertTrue((events_2024["venue_zone_id"] == 253).all())
+            self.assertTrue((events_2024["venue_zone_id"] == 93).all())
             self.assertEqual(events_2025["event_type"].value_counts().to_dict(), {"game": 1})
 
             with tempfile.TemporaryDirectory() as tmpdir:

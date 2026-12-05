@@ -14,8 +14,8 @@ It gives the frontend rideshare demand curves for events at two venues:
 
 | Venue | `venue_zone_id` |
 |---|---|
-| Barclays Center | `189` |
-| Citi Field | `253` |
+| Barclays Center | `181` |
+| Citi Field | `93` |
 
 Each curve has 8 buckets. Each bucket is 15 minutes.
 The first bucket starts 30 minutes before the event end.
@@ -40,19 +40,19 @@ Each bucket has three demand values:
 
 ### What happens when the API starts
 
-1. The API reads `events_2025.parquet`. This file has the 98 test events from July to December 2025.
-2. The API reads `predictions_2025.parquet`. This file has the model predictions for those 98 events.
+1. The API reads `events_2025.parquet`. This file has the 99 test events from July to December 2025.
+2. The API reads `predictions_2025.parquet`. This file has the model predictions for those 99 events.
 3. The API reads `model.joblib`, `typical_baseline.parquet` and `simulate_defaults.json`.
 4. The API keeps all of this data in memory. There is no database.
 
-The model did not see the 98 test events during training.
+The model did not see the 99 test events during training.
 Thus, the predictions for these events are an honest test of the model.
 
 ### The endpoints
 
 | Endpoint | What it gives |
 |---|---|
-| `GET /events` | The list of the 98 test events. You can filter by `venue_zone_id`, `event_type`, `date_from` and `date_to`. |
+| `GET /events` | The list of the 99 test events. You can filter by `venue_zone_id`, `event_type`, `date_from` and `date_to`. |
 | `GET /demands/{event_id}` | The 8-bucket curve for one test event. It has the real demand (`actual`, `surge_actual`) and the predicted demand. An unknown `event_id` gives error 404. |
 | `GET /simulate/options` | The allowed event types for each venue and the allowed rain levels. Use it to fill the frontend dropdowns. |
 | `POST /simulate` | A predicted curve for a what-if event that you describe. |
@@ -61,13 +61,12 @@ Thus, the predictions for these events are an honest test of the model.
 
 1. The frontend sends a scenario. Three fields are necessary: `venue_zone_id`, `event_type` and `estimated_event_end`.
 2. `estimated_event_end` is a date and time in New York local time, with no time zone. Example: `"2026-07-18T22:30:00"`.
-3. Three fields are optional: `attendance`, `rain` and `temp_f`.
+3. Two fields are optional: `attendance` and `rain`.
 4. The API checks the inputs. If an input is not correct, the API gives error 422 and a message.
 5. The API fills each missing optional field with a default value:
    - `attendance`: no value. The model knows how to work without attendance.
-   - `rain`: `none`.
-   - `temp_f`: the usual temperature for that venue and month.
-6. The API changes `rain` to millimetres per hour: `none` = 0, `light` = 0.5, `heavy` = 3.7.
+   - `rain`: `false`.
+6. The API changes `rain` to millimetres per hour: `true` = 1.0, `false` = 0. The model always uses the usual temperature (`temp_f`) for that venue and month.
 7. The model predicts `surge_predicted` for each of the 8 buckets.
 8. The API adds the typical `baseline` for that venue, weekday and time of day. The result is `predicted`.
 9. The API sends the curve back. It also sends:
@@ -82,12 +81,11 @@ The `/simulate` baseline is a typical value. It is not the real baseline for tha
 
 | Field | Rule |
 |---|---|
-| `event_type` at `189` | `basketball`, `concert`, `family_show`, `circus` or `comedy` |
-| `event_type` at `253` | `baseball` or `concert` |
+| `event_type` at `181` | `basketball`, `concert`, `family_show`, `circus` or `comedy` |
+| `event_type` at `93` | `baseball` or `concert` |
 | `attendance` | A whole number from 1 to the venue capacity (Barclays 19,000, Citi Field 42,000) |
-| `rain` | `none`, `light` or `heavy` |
-| `temp_f` | A number from 0 to 105 |
-| Other fields | Not permitted. A misspelt field name gives error 422. |
+| `rain` | `true` or `false` |
+| Other fields | Not permitted. A misspelt field name, or `temp_f`, gives error 422. |
 
 Do not send numbers as text. For example, `"17000"` gives error 422. Send `17000`.
 
@@ -98,14 +96,13 @@ A warning does not stop the request. It tells the user to be careful with the re
 | Warning | Cause |
 |---|---|
 | `low_data_event_type` | The model has little data for this venue and event type (Citi Field concert). |
-| `temp_outside_training` | `temp_f` is outside 12.6 to 92.1 °F, the range in the training data. |
 | `school_holidays_unknown` | The event ends after 2025. The project has no NYC school holiday list after 2025. |
 
 ### Limits
 
 - Predictions are for the full venue area. They are not for each zone. Thus, a zone-by-zone map is not possible.
 - `/events` and `/demands` have data only for July to December 2025.
-- "Heavy" rain predictions use little data, because few events occurred in heavy rain.
+- Rain predictions use little data: only 60 of 492 events had any rain.
 
 ## Part 2: Run it
 
@@ -156,10 +153,10 @@ The API starts at `http://127.0.0.1:8000`. Keep this terminal open.
 You can also use a terminal. On Windows, type `curl.exe`, not `curl`.
 
 ```bash
-curl "http://127.0.0.1:8000/events?venue_zone_id=253"
+curl "http://127.0.0.1:8000/events?venue_zone_id=93"
 curl "http://127.0.0.1:8000/demands/BARCLAYS_20250720_1230"
 curl "http://127.0.0.1:8000/simulate/options"
-curl -X POST "http://127.0.0.1:8000/simulate" -H "Content-Type: application/json" -d "{\"venue_zone_id\": 253, \"event_type\": \"concert\", \"estimated_event_end\": \"2026-07-18T22:30:00\"}"
+curl -X POST "http://127.0.0.1:8000/simulate" -H "Content-Type: application/json" -d "{\"venue_zone_id\": 93, \"event_type\": \"concert\", \"estimated_event_end\": \"2026-07-18T22:30:00\"}"
 ```
 
 Example `/simulate` response (2 of the 8 buckets are shown):
@@ -172,7 +169,7 @@ Example `/simulate` response (2 of the 8 buckets are shown):
   ],
   "is_weekend": 1,
   "precipitation_mm": 0.0,
-  "defaults_used": ["attendance", "rain", "temp_f"],
+  "defaults_used": ["attendance", "rain"],
   "warnings": ["low_data_event_type", "school_holidays_unknown"]
 }
 ```

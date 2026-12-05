@@ -1,4 +1,4 @@
-"""Single-command Step 1 data pipeline runner for SurgeEgress."""
+"""Single-command SurgeEgress rebuild: ingestion through modelling, serving artifacts and map history."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from src.config import ANALYSIS_YEARS
 
 @dataclass(frozen=True)
 class PipelineStep:
-    """Single module invocation inside the Step 1 pipeline."""
+    """Single module invocation inside the pipeline."""
 
     label: str
     module: str
@@ -28,7 +28,7 @@ def build_steps(
     skip_scrape: bool = False,
     delete_raw: bool = True,
 ) -> list[PipelineStep]:
-    """Build the ordered list of Step 1 pipeline modules and CLI flags."""
+    """Build the ordered list of pipeline modules and CLI flags."""
     year_args = tuple(str(y) for y in years)
     steps: list[PipelineStep] = []
 
@@ -75,6 +75,11 @@ def build_steps(
         PipelineStep("TLC Trip Cleaning", "src.processing.clean_tlc"),
         PipelineStep("15-Min Demand Feature Matrix", "src.features.features"),
         PipelineStep("Event & Model Dataset Assembly", "src.features.dataset"),
+        PipelineStep("Model Training", "src.models.train"),
+        PipelineStep("Held-out Evaluation", "src.models.holdout"),
+        PipelineStep("Contract 2 Artifact Export", "src.models.export"),
+        PipelineStep("Serving Artifacts", "src.models.serving_artifacts"),
+        PipelineStep("Map History Export", "scripts.export_zone_history", ("--from-interim",)),
     ])
     return steps
 
@@ -107,7 +112,7 @@ def run_pipeline(steps: Sequence[PipelineStep], python_exe: str = sys.executable
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    """Parse CLI arguments for the Step 1 pipeline runner."""
+    """Parse CLI arguments for the pipeline runner."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--years", type=int, nargs="+", default=list(ANALYSIS_YEARS))
     parser.add_argument(

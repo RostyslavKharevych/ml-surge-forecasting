@@ -2,7 +2,6 @@
 
 from datetime import date
 import json
-import math
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -34,7 +33,7 @@ SIMULATE_BUCKET_KEYS = {
     "surge_predicted",
 }
 BASE_SCENARIO = {
-    "venue_zone_id": 189,
+    "venue_zone_id": 181,
     "event_type": "basketball",
     "estimated_event_end": "2025-11-15 22:00:00",
 }
@@ -63,14 +62,14 @@ def test_committed_artifacts_integrity():
     defaults = json.loads((ARTIFACTS_DIR / "simulate_defaults.json").read_text())
     metrics = json.loads((ARTIFACTS_DIR / "metrics.json").read_text())
 
-    assert len(events) == 98
-    assert len(preds) == 784
-    assert preds["event_id"].nunique() == 98
+    assert len(events) == 99
+    assert len(preds) == 792
+    assert preds["event_id"].nunique() == 99
     assert set(events["event_id"]) == set(preds["event_id"])
     assert len(typical) == 2 * 7 * 96
     assert not typical["y_baseline"].isna().any()
-    assert len(defaults["temp_f"]["189"]) == 12
-    assert len(defaults["temp_f"]["253"]) == 12
+    assert len(defaults["temp_f"]["181"]) == 12
+    assert len(defaults["temp_f"]["93"]) == 12
     assert {
         "baseline_rmse",
         "ridge_rmse",
@@ -80,9 +79,9 @@ def test_committed_artifacts_integrity():
     }.issubset(metrics)
 
 
-def test_contract3_demands_all_98_events_and_no_nan_inf():
+def test_contract3_demands_all_99_events_and_no_nan_inf():
     events = api.list_events()
-    assert len(events) == 98
+    assert len(events) == 99
 
     for ev in events:
         buckets = api.event_demands(ev["event_id"])
@@ -97,12 +96,11 @@ def test_contract3_demands_all_98_events_and_no_nan_inf():
 
 def test_contract3_simulate_schema_and_no_nan_inf():
     status, body = _call_simulate({
-        "venue_zone_id": 253,
+        "venue_zone_id": 93,
         "event_type": "baseball",
         "estimated_event_end": "2025-08-10 21:45:00",
         "attendance": 35000,
-        "rain": "light",
-        "temp_f": 78.0,
+        "rain": True,
     })
     assert status == 200
     assert set(body) == {"buckets", "is_weekend", "precipitation_mm", "defaults_used", "warnings"}
@@ -122,17 +120,17 @@ def test_train_serve_parity_against_predict_event_curve():
         "event_type": str(sample["event_type"]),
         "estimated_event_end": pd.Timestamp(sample["event_end"]).strftime("%Y-%m-%d %H:%M:%S"),
         "attendance": int(sample["attendance"]),
-        "rain": "none",
-        "temp_f": float(sample["temp_f"]),
+        "rain": False,
     })
     assert status == 200
 
     bundle = inference.load_bundle(ARTIFACTS_DIR / "model.joblib")
     times = pd.DatetimeIndex([pd.Timestamp(b["time_bin"]) for b in sim_body["buckets"]])
+    defaults = api.SIMULATE_ARTIFACTS["defaults"]
     weather = pd.DataFrame({
         "time_bin": times,
         "precipitation_mm": 0.0,
-        "temp_f": float(sample["temp_f"]),
+        "temp_f": defaults["temp_f"][str(sample["venue_zone_id"])][str(pd.Timestamp(sample["event_end"]).month)],
     })
     baseline = pd.DataFrame({
         "time_bin": times,
@@ -155,17 +153,15 @@ def test_train_serve_parity_against_predict_event_curve():
 @pytest.mark.parametrize(
     "overrides",
     [
-        {"venue_zone_id": 253, "event_type": "basketball"},
-        {"venue_zone_id": 189, "event_type": "baseball"},
+        {"venue_zone_id": 93, "event_type": "basketball"},
+        {"venue_zone_id": 181, "event_type": "baseball"},
         {"venue_zone_id": 999, "event_type": "concert"},
-        {"venue_zone_id": 189, "attendance": 0},
-        {"venue_zone_id": 189, "attendance": -5},
-        {"venue_zone_id": 189, "attendance": 19001},
-        {"venue_zone_id": 253, "event_type": "baseball", "attendance": 42001},
-        {"temp_f": -1.0},
-        {"temp_f": 106.0},
-        {"temp_f": math.nan},
-        {"rain": "monsoon"},
+        {"venue_zone_id": 181, "attendance": 0},
+        {"venue_zone_id": 181, "attendance": -5},
+        {"venue_zone_id": 181, "attendance": 19001},
+        {"venue_zone_id": 93, "event_type": "baseball", "attendance": 42001},
+        {"temp_f": 70.0},
+        {"rain": "light"},
         {"attendance": "15000"},
         {"attendance": True},
         {"unknown_field": 1},
@@ -179,13 +175,11 @@ def test_simulate_validation_rejects_invalid_inputs_with_422(overrides):
 @pytest.mark.parametrize(
     "overrides,expected_default",
     [
-        ({"venue_zone_id": 189, "attendance": 1}, None),
-        ({"venue_zone_id": 189, "attendance": 19000}, None),
-        ({"venue_zone_id": 253, "event_type": "baseball", "attendance": 42000}, None),
+        ({"venue_zone_id": 181, "attendance": 1}, None),
+        ({"venue_zone_id": 181, "attendance": 19000}, None),
+        ({"venue_zone_id": 93, "event_type": "baseball", "attendance": 42000}, None),
         ({"attendance": None}, "attendance"),
-        ({"temp_f": 0.0}, None),
-        ({"temp_f": 105.0}, None),
-        ({"temp_f": None}, "temp_f"),
+        ({"rain": None}, "rain"),
     ],
 )
 def test_simulate_accepts_valid_boundary_inputs_and_tracks_defaults(overrides, expected_default):
@@ -199,9 +193,7 @@ def test_simulate_accepts_valid_boundary_inputs_and_tracks_defaults(overrides, e
 @pytest.mark.parametrize(
     "overrides,expected_warning",
     [
-        ({"venue_zone_id": 253, "event_type": "concert"}, "low_data_event_type"),
-        ({"temp_f": 5.0}, "temp_outside_training"),
-        ({"temp_f": 98.0}, "temp_outside_training"),
+        ({"venue_zone_id": 93, "event_type": "concert"}, "low_data_event_type"),
         ({"estimated_event_end": "2026-12-15 22:00"}, "school_holidays_unknown"),
     ],
 )
@@ -232,15 +224,15 @@ def test_demands_404_and_events_filtering():
         api.event_demands("does_not_exist")
     assert exc.value.status_code == 404
 
-    citi = api.list_events(venue_zone_id=253)
-    assert len(citi) == 31
-    assert all(e["venue_zone_id"] == 253 for e in citi)
+    citi = api.list_events(venue_zone_id=93)
+    assert len(citi) == 32
+    assert all(e["venue_zone_id"] == 93 for e in citi)
 
     sept = api.list_events(date_from=date(2025, 9, 1), date_to=date(2025, 9, 30))
     assert sept
     assert all("2025-09-01" <= str(e["event_start"])[:10] <= "2025-09-30" for e in sept)
 
-    assert api.list_events(venue_zone_id=253, event_type="basketball") == []
+    assert api.list_events(venue_zone_id=93, event_type="basketball") == []
 
 
 def test_documented_routes_inventory():
@@ -262,8 +254,8 @@ def test_contract3_metrics_endpoint_schema_and_finite_json():
         "by_slice",
         "scatter_points",
     }
-    assert encoded["split_info"]["test_events"] == 98
-    assert encoded["split_info"]["test_buckets"] == 784
+    assert encoded["split_info"]["test_events"] == 99
+    assert encoded["split_info"]["test_buckets"] == 792
     assert set(encoded["models"]) == {"baseline", "ridge", "xgboost", "lightgbm"}
     assert encoded["models"]["lightgbm"]["is_primary"] is True
     assert all(
@@ -278,8 +270,8 @@ def test_contract3_metrics_endpoint_schema_and_finite_json():
     )
 
     assert [row["mins_since_end"] for row in encoded["by_offset"]] == list(BUCKETS)
-    assert sum(row["event_count"] for row in encoded["by_slice"]) == 98
-    assert len(encoded["scatter_points"]) == 784
+    assert sum(row["event_count"] for row in encoded["by_slice"]) == 99
+    assert len(encoded["scatter_points"]) == 792
     assert all(
         {"event_id", "venue_zone_id", "event_type", "mins_since_end", "surge_actual", "surge_predicted"}
         == set(pt)

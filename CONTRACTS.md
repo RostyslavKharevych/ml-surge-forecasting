@@ -11,7 +11,7 @@ Upstream intermediate event–ridership dataset (`src/features/dataset.py`) writ
 | Column | Type | Description |
 | :--- | :--- | :--- |
 | `event_id` | `str` | Unique event identifier (e.g., `CITI_FIELD_20240712_1910`, `BARCLAYS_20240322_1715`) |
-| `venue_zone_id` | `int` | Primary TLC Taxi Zone ID (`253` for Citi Field, `189` for Barclays Center) |
+| `venue_zone_id` | `int` | Primary TLC Taxi Zone ID (`93` for Citi Field, `181` for Barclays Center) |
 | `time_bin` | `datetime64` | Start timestamp of the 15-minute bucket (naive `America/New_York`) |
 | `mins_since_end` | `int` | Bucket start offset in minutes from the bucket holding `event_end` (`-30` through `+75`; 8 buckets covering `event_end - 30` to `event_end + 90`) |
 | `event_type` | `str` | Event category (`baseball`, `basketball`, `concert`, etc.) |
@@ -51,12 +51,12 @@ The FastAPI service (`src/api.py`) exposes these JSON endpoints consumed by the 
      - `mins_since_end`, `time_bin`, `baseline`, `actual`, `predicted` (totals), `surge_actual`, `surge_predicted`
 3. **`POST /simulate`**
    - Accepts scenario inputs:
-     - Required: `venue_zone_id` (`189` | `253`), `event_type` (allowed per venue, see `GET /simulate/options`), `estimated_event_end` (naive `America/New_York` datetime)
-     - Optional: `attendance` (default: none), `rain` (`none` | `light` | `heavy`, default `none`), `temp_f` (default: venue–month median)
+     - Required: `venue_zone_id` (`181` | `93`), `event_type` (allowed per venue, see `GET /simulate/options`), `estimated_event_end` (naive `America/New_York` datetime)
+     - Optional: `attendance` (default: none), `rain` (`true` → 1.0 mm/h, `false` or omitted → 0.0). `temp_f` is not an input: it is always the venue–month training median
    - Returns the 8-bucket predicted curve (`mins_since_end`, `time_bin`, `baseline`, `predicted`, `surge_predicted`; `baseline` is a typical venue–weekday–slot value) plus `is_weekend`, `precipitation_mm`, `defaults_used`, `warnings`.
-   - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, or `temp_f` outside 0 … 105 return `422`.
+   - Disallowed venue/type pairs, `attendance` outside 1 … venue capacity, a non-boolean `rain`, or unknown fields (e.g. `temp_f`) return `422`.
 4. **`GET /simulate/options`**
-   - Returns the allowed `event_type` values per venue and the `rain` levels, for building the demo's inputs.
+   - Returns the allowed `event_type` values per venue, for building the demo's inputs.
 
 ### `GET /metrics`
 Returns frozen Contract 2 model benchmarks, Test Mean `|TreeSHAP|` feature importances, and held-out 2025 evaluation slices for the frontend Model Evaluation view.
@@ -89,10 +89,10 @@ Returns frozen Contract 2 model benchmarks, Test Mean `|TreeSHAP|` feature impor
       { "mins_since_end": -30, "rmse": 27.57, "mae": 20.10, "mean_actual": 24.44, "mean_pred": 18.70 }
     ],
     "by_slice": [
-      { "venue_zone_id": 189, "event_type": "basketball", "event_count": 29, "rmse": 27.68, "mae": 20.24 }
+      { "venue_zone_id": 181, "event_type": "basketball", "event_count": 29, "rmse": 27.68, "mae": 20.24 }
     ],
     "scatter_points": [
-      { "event_id": "CITI_FIELD_20250720_1340", "venue_zone_id": 253, "event_type": "baseball", "mins_since_end": 15, "surge_actual": 45.0, "surge_predicted": 45.2 }
+      { "event_id": "CITI_FIELD_20250720_1340", "venue_zone_id": 93, "event_type": "baseball", "mins_since_end": 15, "surge_actual": 45.0, "surge_predicted": 45.2 }
     ]
   }
   ```

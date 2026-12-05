@@ -1,13 +1,13 @@
 {
-  "baseline_rmse": 46.42582860201774,
-  "ridge_rmse": 33.290651744132276,
-  "lgbm_rmse": 33.979234227400056,
-  "rmse_reduction_pct": 26.80963323523047,
+  "baseline_rmse": 81.13039996969339,
+  "ridge_rmse": 54.82884205789199,
+  "lgbm_rmse": 54.12904489262887,
+  "rmse_reduction_pct": 33.2814272913125,
   "top_features": [
     "mins_since_end",
-    "attendance_est",
     "cos_time_of_day",
-    "temp_f",
+    "attendance_est",
+    "sin_time_of_day",
     "month"
   ]
 }

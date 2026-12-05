@@ -10,7 +10,7 @@ import logging
 import pandas as pd
 
 from src.features.baseline import add_baseline, drop_events_without_baseline, is_holiday, prediction_buckets
-from src.config import PROCESSED_DATA_DIR, VENUE_CONFIG
+from src.config import PROCESSED_DATA_DIR, VENUE_ZONE_IDS
 from src.processing.events import load_events
 from src.features.features import consolidate_demand_matrices, engineer_feature_lags
 from src.ingestion.weather import load_weather
@@ -103,10 +103,9 @@ def build_dataset(events, demand, weather):
 
 def to_model_dataset(rows: pd.DataFrame) -> pd.DataFrame:
     """Project `build_dataset` output onto the locked Contract 1 `model_dataset.parquet` schema."""
-    zone_map = {venue: int(cfg["core_zone"]) for venue, cfg in VENUE_CONFIG.items()}
     model_df = pd.DataFrame({
         "event_id": rows["event_id"].astype(str),
-        "venue_zone_id": rows["venue"].map(zone_map).astype("int64"),
+        "venue_zone_id": rows["venue"].map(VENUE_ZONE_IDS).astype("int64"),
         "time_bin": pd.to_datetime(rows["time_bin"]),
         "mins_since_end": rows["minutes_since_end"].astype("int64"),
         "event_type": rows["event_type"].astype(str),

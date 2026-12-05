@@ -8,7 +8,7 @@ type ModelKey = (typeof MODEL_ORDER)[number];
 type CompareMode = "all" | ModelKey;
 type MetricKey = "rmse" | "mae";
 const COLORS: Record<ModelKey, string> = { baseline: "#aab2aa", ridge: "#8193a7", xgboost: "#a1b28c", lightgbm: "#76a849" };
-const VENUE_DOT_COLORS: Record<number, string> = { 189: "#608ae0", 253: "#83ad4e" };
+const VENUE_DOT_COLORS: Record<number, string> = { 181: "#608ae0", 93: "#83ad4e" };
 const fmt = (value: number, digits = 2) => value.toFixed(digits);
 const formatTagOffset = (value: number) => (value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : "0");
 
@@ -125,7 +125,7 @@ export default function MetricsPanel() {
     </div>
     <div className="perf-grid-bottom">
       <article className="perf-card"><div className="perf-card-head"><div><span className="perf-kicker">ERROR OVER THE EVENT WINDOW</span><h3>{metric.toUpperCase()} by 15-minute offset</h3></div><span className="perf-mini-tag">{offsetRangeLabel}</span></div><OffsetChart rows={sortedOffsets} metric={metric}/><p className="perf-caption">Offsets are measured from event end. This shows where {primary.label} errors are larger or smaller across the egress window.</p></article>
-      <article className="perf-card"><div className="perf-card-head"><div><span className="perf-kicker">PREDICTED VS ACTUAL</span><h3>Surge estimate accuracy</h3></div><span className="perf-mini-tag">{data.scatter_points.length} BUCKETS</span></div><div className="scatter-wrap"><ScatterChart data={data}/><div className="scatter-legend"><span><i className="dot-barclays"/>{getVenueName(189)}</span><span><i className="dot-citi"/>{getVenueName(253)}</span><span><i className="dot-reference"/>Perfect prediction</span></div></div></article>
+      <article className="perf-card"><div className="perf-card-head"><div><span className="perf-kicker">PREDICTED VS ACTUAL</span><h3>Surge estimate accuracy</h3></div><span className="perf-mini-tag">{data.scatter_points.length} BUCKETS</span></div><div className="scatter-wrap"><ScatterChart data={data}/><div className="scatter-legend"><span><i className="dot-barclays"/>{getVenueName(181)}</span><span><i className="dot-citi"/>{getVenueName(93)}</span><span><i className="dot-reference"/>Perfect prediction</span></div></div></article>
     </div>
     <div className="perf-lower-grid">
       <article className="perf-card"><div className="perf-card-head"><div><span className="perf-kicker">PERFORMANCE BY VENUE & EVENT</span><h3>Slice summary</h3></div></div><div className="table-scroll"><table className="perf-slice-table"><thead><tr><th>VENUE</th><th>EVENT TYPE</th><th>EVENTS</th><th>RMSE</th><th>MAE</th></tr></thead><tbody>{data.by_slice.map((row) => <tr key={`${row.venue_zone_id}-${row.event_type}`}><td>{getVenueName(row.venue_zone_id)}</td><td>{row.event_type.replaceAll("_", " ")}</td><td>{row.event_count}</td><td>{fmt(row.rmse)}</td><td>{fmt(row.mae)}</td></tr>)}</tbody></table></div></article>

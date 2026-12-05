@@ -29,8 +29,8 @@ class TypicalBaselineTests(unittest.TestCase):
         self.assertFalse(table.y_baseline.isna().any())
         self.assertEqual(list(table.columns), ["venue_zone_id", "day_of_week", "slot", "y_baseline"])
         monday_7pm = table.set_index(["venue_zone_id", "day_of_week", "slot"]).y_baseline
-        self.assertEqual(monday_7pm[(189, 0, "19:00")], 10.0)
-        self.assertEqual(monday_7pm[(253, 0, "19:00")], 5.0)
+        self.assertEqual(monday_7pm[(181, 0, "19:00")], 10.0)
+        self.assertEqual(monday_7pm[(93, 0, "19:00")], 5.0)
 
 
 class EventRowsTests(unittest.TestCase):
@@ -46,7 +46,7 @@ class EventRowsTests(unittest.TestCase):
 
         self.assertEqual(len(events), 1)
         e = events.iloc[0]
-        self.assertEqual(e.venue_zone_id, 189)
+        self.assertEqual(e.venue_zone_id, 181)
         self.assertEqual(e.precipitation_mm, 2.5)
         self.assertEqual(e.temp_f, 43.5)
         self.assertEqual(e.is_weekend, 1)
@@ -67,8 +67,8 @@ class TempDefaultsTests(unittest.TestCase):
         values = [v for months in defaults["temp_f"].values() for v in months.values()]
         self.assertEqual(len(values), 24)
         self.assertTrue(all(math.isfinite(v) for v in values))
-        self.assertEqual(defaults["temp_f"]["189"]["12"], 12.0)
-        self.assertEqual(defaults["temp_f"]["253"]["1"], 101.0)
+        self.assertEqual(defaults["temp_f"]["181"]["12"], 12.0)
+        self.assertEqual(defaults["temp_f"]["93"]["1"], 101.0)
 
 
 if __name__ == "__main__":

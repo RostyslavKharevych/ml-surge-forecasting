@@ -10,8 +10,8 @@ Architecture & Modeling Design:
    Trips are binned based on when the customer requested the ride. Algorithmic surge 
    pricing is evaluated at request time, not when the driver arrives.
 2. Spatial Topologies & Weights:
-   - Barclays Center (Dense transit hub): 1.0 * Zone 189 + 0.25 * (Zones 49, 61, 62, 97, 181, 190).
-   - Citi Field (Isolated park/stadium): 1.0 * Zone 253 + 0.75 * Zone 93 (Flushing Meadows).
+   Each venue's core zone and spillover zones carry the weights in VENUE_CONFIG
+   (core_weight for the core zone, spillover_zones for the rest).
 3. Zero-Gap Continuous Time Grid:
    Late-night stadium hours often have zero ride requests. Reindexing against a global 
    master DatetimeIndex guarantees zero-filled rows rather than missing timestamps.
@@ -76,7 +76,7 @@ def aggregate_venue_demand(df: pd.DataFrame, venue_name: str, config: Dict[str, 
     venue_name : str
         Venue key ('barclays' or 'citi_field').
     config : Dict[str, Any]
-        Venue zone topology dictionary containing 'core_zone' and 'spillover_zones'.
+        Venue zone topology dictionary containing 'core_zone', 'core_weight' and 'spillover_zones'.
 
     Returns:
     --------
@@ -105,9 +105,9 @@ def aggregate_venue_demand(df: pd.DataFrame, venue_name: str, config: Dict[str, 
         mean_driver_pay=("driver_pay", "mean")
     ).reset_index()
 
-    # Assign spatial weighting (1.0 for core; defined multiplier for spillovers)
+    # Assign spatial weighting (core_weight for core; defined multiplier for spillovers)
     def get_spatial_weight(zone_id: int) -> float:
-        return 1.0 if zone_id == core_zone else spillover_dict.get(zone_id, 0.0)
+        return config["core_weight"] if zone_id == core_zone else spillover_dict.get(zone_id, 0.0)
 
     grouped["spatial_weight"] = grouped["PULocationID"].apply(get_spatial_weight)
     grouped["weighted_trips"] = grouped["raw_trips"] * grouped["spatial_weight"]
