@@ -72,6 +72,45 @@ class ArtifactTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             predict_event_curve(self.bundle, **dict(kwargs, venue_zone_id=None))
 
+    def test_companion_fare_and_pay_models_exported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            ev_data = self.data.copy()
+            ev_data["mean_base_fare"] = 25.0 + ev_data["surge_delta"] * 0.5
+            ev_data["fare_baseline"] = 20.0
+            ev_data["fare_delta"] = ev_data["mean_base_fare"] - ev_data["fare_baseline"]
+            ev_data["mean_driver_pay"] = 18.0 + ev_data["surge_delta"] * 0.4
+            ev_data["pay_baseline"] = 15.0
+            ev_data["pay_delta"] = ev_data["mean_driver_pay"] - ev_data["pay_baseline"]
+            ev_path = tmp_dir / "event_dataset.parquet"
+            md_path = tmp_dir / "model_dataset.parquet"
+            ev_data.to_parquet(ev_path, index=False)
+            self.data.to_parquet(md_path, index=False)
+            out_dir = tmp_dir / "artifacts"
+            export_artifacts(md_path, out_dir, event_dataset=ev_path)
+            self.assertTrue((out_dir / "fare_model.joblib").exists())
+            self.assertTrue((out_dir / "pay_model.joblib").exists())
+            fare_bundle = load_bundle(out_dir / "fare_model.joblib")
+            self.assertEqual(fare_bundle["target_mode"], "log_ratio")
+            preds = pd.read_parquet(out_dir / "predictions_2025.parquet")
+            for col in ("fare_baseline", "fare_actual", "fare_delta_pred", "fare_total_pred",
+                        "pay_baseline", "pay_actual", "pay_delta_pred", "pay_total_pred"):
+                self.assertIn(col, preds.columns)
+            np.testing.assert_allclose(preds["fare_total_pred"], preds["fare_baseline"] + preds["fare_delta_pred"])
+            np.testing.assert_allclose(preds["pay_total_pred"], preds["pay_baseline"] + preds["pay_delta_pred"])
+            sample_ev = ev_data[ev_data.event_id == preds.event_id.iloc[0]].sort_values("mins_since_end")
+            sample_preds = preds[preds.event_id == preds.event_id.iloc[0]].sort_values("mins_since_end")
+            curve_out = predict_event_curve(
+                fare_bundle,
+                venue_zone_id=int(sample_ev.venue_zone_id.iloc[0]),
+                event_type=str(sample_ev.event_type.iloc[0]),
+                estimated_event_end=sample_ev.time_bin.iloc[0] + pd.Timedelta(minutes=30),
+                attendance_est=int(sample_ev.attendance_est.iloc[0]),
+                weather=sample_ev[["time_bin", "precipitation_mm", "temp_f"]],
+                baseline=sample_ev[["time_bin", "fare_baseline"]].rename(columns={"fare_baseline": "y_baseline"}),
+            )
+            np.testing.assert_allclose(curve_out["y_total_pred"], sample_preds["fare_total_pred"])
+
 
 if __name__ == "__main__":
     unittest.main()

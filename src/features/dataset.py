@@ -41,6 +41,8 @@ DEMAND_FIELDS = ["core_trips", "spillover_trips", "weighted_demand", "baseline",
                  "sin_time_of_day", "cos_time_of_day", "day_of_week", "is_weekend", "is_holiday",
                  "demand_lag_1", "demand_lag_2", "demand_lag_4", "demand_lag_96", "demand_lag_672",
                  "rolling_mean_1h", "rolling_std_1h", "rolling_mean_4h"]
+PRICE_BASELINE_FIELDS = ["mean_base_fare", "fare_baseline", "fare_delta",
+                         "mean_driver_pay", "pay_baseline", "pay_delta"]
 WEATHER_FIELDS = ["precipitation_mm", "temp_f", "wind_mph", "is_raining"]
 
 
@@ -92,12 +94,14 @@ def build_dataset(events, demand, weather):
     rows["minutes_since_end"] = (rows.time_bin - rows.event_end.dt.floor("15min")).dt.total_seconds().astype(int) // 60
     rows["next_showing_gap"] = ((rows.next_start - rows.time_bin).dt.total_seconds() / 60).clip(lower=0)  # 0 once the next showing has started
     rows["has_next_showing"] = rows.next_start.notna()
-    rows = (rows.merge(demand[["venue", "timestamp_15m"] + DEMAND_FIELDS], how="left", validate="m:1",
+    extra_price_fields = [col for col in PRICE_BASELINE_FIELDS if col in demand.columns]
+    rows = (rows.merge(demand[["venue", "timestamp_15m"] + DEMAND_FIELDS + extra_price_fields], how="left", validate="m:1",
                        left_on=["venue", "time_bin"], right_on=["venue", "timestamp_15m"])
             .merge(weather[["venue", "timestamp_15m"] + WEATHER_FIELDS], how="left", validate="m:1",
                    on=["venue", "timestamp_15m"]))
     return rows[["event_id", "venue", "time_bin", "minutes_since_end"] + EVENT_FIELDS[2:]
-                + DEMAND_FIELDS + WEATHER_FIELDS + ["next_showing_gap", "has_next_showing", "split"]
+                + DEMAND_FIELDS + extra_price_fields + WEATHER_FIELDS
+                + ["next_showing_gap", "has_next_showing", "split"]
                 ].reset_index(drop=True)
 
 

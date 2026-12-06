@@ -24,6 +24,12 @@ DEMAND_BUCKET_KEYS = {
     "predicted",
     "surge_actual",
     "surge_predicted",
+    "fare_baseline",
+    "fare_actual",
+    "fare_predicted",
+    "pay_baseline",
+    "pay_actual",
+    "pay_predicted",
 }
 SIMULATE_BUCKET_KEYS = {
     "mins_since_end",
@@ -31,6 +37,10 @@ SIMULATE_BUCKET_KEYS = {
     "baseline",
     "predicted",
     "surge_predicted",
+    "fare_baseline",
+    "fare_predicted",
+    "pay_baseline",
+    "pay_predicted",
 }
 BASE_SCENARIO = {
     "venue_zone_id": 181,

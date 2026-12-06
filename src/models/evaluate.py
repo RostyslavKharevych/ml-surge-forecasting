@@ -21,15 +21,15 @@ def rmse_improvement(baseline_rmse, model_rmse):
     return 100 * (baseline_rmse - model_rmse) / baseline_rmse if baseline_rmse else None
 
 
-def grouped_metrics(rows, predictions, group_column):
+def grouped_metrics(rows, predictions, group_column, target="surge_delta"):
     """Score approaches within the same venue or relative-time group."""
     records = []
     for model, values in predictions.items():
-        frame = rows[[group_column, "event_id", "surge_delta"]].copy()
+        frame = rows[[group_column, "event_id", target]].copy()
         frame["prediction"] = np.asarray(values)
         for group, part in frame.groupby(group_column):
-            metrics = compute_metrics(part.surge_delta, part.prediction)
-            baseline = compute_metrics(part.surge_delta, np.zeros(len(part)))
+            metrics = compute_metrics(part[target], part.prediction)
+            baseline = compute_metrics(part[target], np.zeros(len(part)))
             records.append({group_column: group, "model": model,
                             "events": part.event_id.nunique(), "rows": len(part),
                             **metrics, "rmse_improvement_pct":
@@ -37,7 +37,7 @@ def grouped_metrics(rows, predictions, group_column):
     return pd.DataFrame(records)
 
 
-def peak_errors(rows, predictions):
+def peak_errors(rows, predictions, target="surge_delta"):
     """Event peak errors across all eight buckets, without clipping negative peaks.
 
     Magnitude error compares max(prediction) with max(actual). Timing is signed
@@ -46,11 +46,11 @@ def peak_errors(rows, predictions):
     """
     records = []
     for model, values in predictions.items():
-        frame = rows[["event_id", "venue_zone_id", "mins_since_end", "surge_delta"]].copy()
+        frame = rows[["event_id", "venue_zone_id", "mins_since_end", target]].copy()
         frame["prediction"] = np.asarray(values)
         for event_id, part in frame.groupby("event_id"):
             part = part.sort_values("mins_since_end").reset_index(drop=True)
-            actual, pred = part.surge_delta.to_numpy(), part.prediction.to_numpy()
+            actual, pred = part[target].to_numpy(), part.prediction.to_numpy()
             actual_time = part.mins_since_end.iloc[np.argmax(actual)]
             pred_time = part.mins_since_end.iloc[np.argmax(pred)]
             timing = float(pred_time - actual_time) if np.ptp(actual) > 0 and np.ptp(pred) > 0 else np.nan

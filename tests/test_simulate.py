@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 
 from src.features.modeling import BUCKETS
-from src.models.simulate import ScenarioError, load_artifacts, simulate
+from src.models.simulate import RAINY_MM, ScenarioError, load_artifacts, simulate
 
 
 class Preprocessor:
@@ -49,13 +49,14 @@ class SimulateTests(unittest.TestCase):
         buckets = pd.DataFrame(result["buckets"])
         self.assertEqual(buckets.mins_since_end.tolist(), list(BUCKETS))
         self.assertEqual(list(buckets.columns), ["mins_since_end", "time_bin", "baseline", "predicted",
-                                                 "surge_predicted"])
+                                                 "surge_predicted", "fare_baseline", "fare_predicted",
+                                                 "pay_baseline", "pay_predicted"])
         self.assertEqual(buckets.time_bin.iloc[2], pd.Timestamp("2025-03-01 23:00"))
         # Saturday (day 5) before midnight, Sunday (day 6) after it.
         self.assertEqual(buckets.baseline.tolist(), [50.0] * 6 + [60.0] * 2)
-        self.assertTrue((buckets.surge_predicted == 1.0 + 1.0).all())
+        self.assertTrue((buckets.surge_predicted == RAINY_MM + 1.0).all())
         self.assertTrue((buckets.predicted == buckets.baseline + buckets.surge_predicted).all())
-        self.assertEqual(result["precipitation_mm"], 1.0)
+        self.assertEqual(result["precipitation_mm"], RAINY_MM)
         self.assertEqual(result["defaults_used"], [])
         self.assertEqual(result["warnings"], [])
 
@@ -98,6 +99,21 @@ class SimulateTests(unittest.TestCase):
         self.assertEqual(self.run_scenario(venue_zone_id=93)["warnings"], ["low_data_event_type"])
         self.assertEqual(self.run_scenario(estimated_event_end="2026-01-03 22:00")["warnings"],
                          ["school_holidays_unknown"])
+
+    def test_companion_fare_and_pay_predictions(self):
+        art = tiny_artifacts()
+        art["baseline"]["fare_baseline"] = 22.0
+        art["baseline"]["pay_baseline"] = 17.0
+        art["fare_bundle"] = {"preprocessor": Preprocessor(), "model": Model(),
+                              "feature_names": ["precipitation_mm", "temp_f"]}
+        art["pay_bundle"] = {"preprocessor": Preprocessor(), "model": Model(),
+                             "feature_names": ["precipitation_mm", "temp_f"]}
+        result = simulate(art, **dict(SATURDAY_CONCERT, rain=True))
+        for b in result["buckets"]:
+            self.assertEqual(b["fare_baseline"], 22.0)
+            self.assertEqual(b["fare_predicted"], 22.0 + RAINY_MM + 1.0)
+            self.assertEqual(b["pay_baseline"], 17.0)
+            self.assertEqual(b["pay_predicted"], 17.0 + RAINY_MM + 1.0)
 
 
 class CommittedArtifactTests(unittest.TestCase):

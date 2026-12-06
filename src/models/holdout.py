@@ -5,56 +5,87 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from lightgbm import LGBMRegressor
 from sklearn.linear_model import Ridge
 
 from src.config import VENUE_ZONE_IDS
-from src.features.modeling import TARGET, chronological_split, make_preprocessor, predictor_frame
+from src.features.modeling import TARGET, chronological_split, predictor_frame
 from src.models.evaluate import compute_metrics, grouped_metrics, peak_errors, rmse_improvement, summarize_peaks
-from src.models.train import LGBM_FIXED_PARAMS, SEED
+from src.models.train import LGBM_FIXED_PARAMS, SEED, compute_log_ratio_target, train_validate
 
-# Frozen before viewing test results. No search and no train+validation refit.
+# Ridge baseline reference and default LightGBM parameters; evaluate_holdout selects
+# LightGBM parameters via train_validate() (train-only fit, val selection, no refit).
 RIDGE_PARAMS = {"alpha": 100, "random_state": SEED}
-LGBM_PARAMS = {**LGBM_FIXED_PARAMS, "num_leaves": 7,
-               "min_child_samples": 64, "n_estimators": 250}
+LGBM_PARAMS = {**LGBM_FIXED_PARAMS, "num_leaves": 15,
+               "min_child_samples": 20, "n_estimators": 250, "reg_lambda": 1.0}
 
 
-def evaluate_holdout(data):
+def evaluate_holdout(data, target=TARGET, target_mode="additive", actual_col=None, baseline_col=None):
     rows = chronological_split(data)
     train = rows[rows.split == "train"]
-    prep = make_preprocessor()
-    X_train = prep.fit_transform(predictor_frame(train))
-    models = {"ridge": Ridge(**RIDGE_PARAMS), "lightgbm": LGBMRegressor(**LGBM_PARAMS)}
-    for model in models.values():
-        model.fit(X_train, train[TARGET].to_numpy(dtype=float))
-    summary, test_predictions, X_test = [], {}, None
+    val_result = train_validate(
+        data, target=target, target_mode=target_mode,
+        actual_col=actual_col, baseline_col=baseline_col,
+    )
+    prep = val_result["preprocessor"]
+    X_train = prep.transform(predictor_frame(train))
+    lgbm_params = val_result["selected_params"]["lightgbm"]
+    y_train_fit = (
+        compute_log_ratio_target(train[actual_col], train[baseline_col])
+        if target_mode == "log_ratio"
+        else train[target].to_numpy(dtype=float)
+    )
+    ridge = Ridge(**RIDGE_PARAMS).fit(X_train, y_train_fit)
+    lgbm = val_result["models"]["lightgbm"]
+    models = {"ridge": ridge, "lightgbm": lgbm}
+    summary, test_predictions, raw_test_predictions = [], {}, {}
     for split in ["train", "val", "test"]:
         part = rows[rows.split == split]
         X = X_train if split == "train" else prep.transform(predictor_frame(part))
-        predictions = {"control_median": np.zeros(len(part)),
-                       **{name: model.predict(X) for name, model in models.items()}}
-        baseline = compute_metrics(part[TARGET], predictions["control_median"])["rmse"]
+        raw_preds = {
+            "control_median": np.zeros(len(part)),
+            "ridge": ridge.predict(X),
+            "lightgbm": lgbm.predict(part) if getattr(lgbm, "expects_dataframe", False) else lgbm.predict(X),
+        }
+        if target_mode == "log_ratio":
+            base_vals = part[baseline_col].to_numpy(dtype=float)
+            predictions = {
+                name: (np.zeros(len(part)) if name == "control_median" else base_vals * (np.exp(raw) - 1.0))
+                for name, raw in raw_preds.items()
+            }
+        else:
+            predictions = raw_preds
+        baseline = compute_metrics(part[target], predictions["control_median"])["rmse"]
         for name, pred in predictions.items():
-            metrics = compute_metrics(part[TARGET], pred)
+            metrics = compute_metrics(part[target], pred)
             summary.append({"split": split, "model": name, **metrics,
                             "rmse_improvement_pct": rmse_improvement(baseline, metrics["rmse"])})
         if split == "test":
-            test_predictions, X_test = predictions, X
+            test_predictions, raw_test_predictions = predictions, raw_preds
     test = rows[rows.split == "test"].reset_index(drop=True)
-    errors = peak_errors(test, test_predictions)
-    lgbm = models["lightgbm"]
-    # LightGBM's built-in exact TreeSHAP implementation; final column is expected value.
-    contributions = lgbm.booster_.predict(X_test, pred_contrib=True)
-    if not np.allclose(contributions.sum(axis=1), test_predictions["lightgbm"]):
+    errors = peak_errors(test, test_predictions, target=target)
+    # Exact TreeSHAP implementation; final column is expected value.
+    if hasattr(lgbm, "predict_contributions"):
+        contributions = lgbm.predict_contributions(test)
+        gain_vals = lgbm.feature_importances_by_type("gain")
+        split_vals = lgbm.feature_importances_by_type("split")
+    else:
+        X_test = prep.transform(predictor_frame(test))
+        contributions = lgbm.booster_.predict(X_test, pred_contrib=True)
+        gain_vals = lgbm.booster_.feature_importance(importance_type="gain")
+        split_vals = lgbm.booster_.feature_importance(importance_type="split")
+    if not np.allclose(contributions.sum(axis=1), raw_test_predictions["lightgbm"]):
         raise ValueError("TreeSHAP additivity check failed")
     importance = pd.DataFrame({"feature": prep.get_feature_names_out(),
-                               "gain": lgbm.booster_.feature_importance(importance_type="gain"),
-                               "splits": lgbm.booster_.feature_importance(importance_type="split"),
+                               "gain": gain_vals,
+                               "splits": split_vals,
                                "mean_abs_shap": np.abs(contributions[:, :-1]).mean(axis=0)})
-    return dict(summary=pd.DataFrame(summary), test_by_venue=grouped_metrics(test, test_predictions, "venue_zone_id"),
-                test_by_bucket=grouped_metrics(test, test_predictions, "mins_since_end"),
+    return dict(summary=pd.DataFrame(summary), test_by_venue=grouped_metrics(test, test_predictions, "venue_zone_id", target=target),
+                test_by_bucket=grouped_metrics(test, test_predictions, "mins_since_end", target=target),
                 peak_events=errors, peak_summary=summarize_peaks(errors), feature_importance=importance,
-                test=test, predictions=test_predictions, preprocessor=prep, models=models)
+                test=test, predictions=test_predictions, raw_predictions=raw_test_predictions,
+                preprocessor=prep, models=models, lgbm_params=lgbm_params,
+                regime_params=val_result["selected_params"].get("regimes", {}),
+                target=target, target_mode=target_mode)
 
 
 def write_reports(result, output):
@@ -98,7 +129,10 @@ def write_reports(result, output):
     fig.savefig(output / "representative_curves.png", dpi=160)
     plt.close(fig)
     pd.DataFrame(selected).to_csv(output / "curve_selection.csv", index=False)
-    sections = [f"Frozen Ridge parameters: {RIDGE_PARAMS}", f"Frozen LightGBM parameters: {LGBM_PARAMS}"]
+    sections = [
+        f"Ridge parameters: {RIDGE_PARAMS}",
+        f"Validation-selected LightGBM parameters: {result.get('lgbm_params', LGBM_PARAMS)}",
+    ]
     for name in ["summary", "test_by_venue", "test_by_bucket", "peak_summary"]:
         sections.append(name + "\n" + result[name].to_string(index=False, float_format=lambda v: f"{v:.4f}"))
     sections.append("Feature importance\n" + imp.to_string(index=False))

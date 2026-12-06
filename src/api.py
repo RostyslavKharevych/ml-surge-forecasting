@@ -13,9 +13,21 @@ from src.config import ARTIFACTS_DIR
 from src.features.modeling import BUCKETS
 from src.models import simulate
 
-BUCKET_FIELDS = {"mins_since_end": "mins_since_end", "time_bin": "time_bin", "y_baseline": "baseline",
-                 "y_actual": "actual", "y_total_pred": "predicted", "surge_delta_actual": "surge_actual",
-                 "surge_delta_pred": "surge_predicted"}
+BUCKET_FIELDS = {
+    "mins_since_end": "mins_since_end",
+    "time_bin": "time_bin",
+    "y_baseline": "baseline",
+    "y_actual": "actual",
+    "y_total_pred": "predicted",
+    "surge_delta_actual": "surge_actual",
+    "surge_delta_pred": "surge_predicted",
+    "fare_baseline": "fare_baseline",
+    "fare_actual": "fare_actual",
+    "fare_total_pred": "fare_predicted",
+    "pay_baseline": "pay_baseline",
+    "pay_actual": "pay_actual",
+    "pay_total_pred": "pay_predicted",
+}
 
 EVENTS = pd.read_parquet(ARTIFACTS_DIR / "events_2025.parquet")
 PREDICTIONS = pd.read_parquet(ARTIFACTS_DIR / "predictions_2025.parquet")
@@ -69,6 +81,9 @@ def event_demands(event_id: str):
         raise HTTPException(404, f"unknown event_id {event_id!r}")
     curve = (PREDICTIONS[PREDICTIONS.event_id == event_id]
              .set_index("mins_since_end").loc[list(BUCKETS)].reset_index())
+    for col in BUCKET_FIELDS:
+        if col not in curve.columns:
+            curve[col] = None
     return records(curve[list(BUCKET_FIELDS)].rename(columns=BUCKET_FIELDS))
 
 

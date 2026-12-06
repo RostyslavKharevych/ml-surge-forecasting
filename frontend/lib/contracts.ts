@@ -21,6 +21,12 @@ export type DemandBucket = {
   predicted: number;
   surge_actual?: number;
   surge_predicted: number;
+  fare_baseline?: number | null;
+  fare_actual?: number | null;
+  fare_predicted?: number | null;
+  pay_baseline?: number | null;
+  pay_actual?: number | null;
+  pay_predicted?: number | null;
 };
 
 export type SimulateOptions = {

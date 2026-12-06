@@ -1,7 +1,7 @@
 {
   "primary_model": "lightgbm",
   "comparison_model": "ridge",
-  "selection_reason": "Validation RMSE, peak reconstruction, and Contract 2; Ridge has slightly lower test RMSE.",
+  "selection_reason": "Validation RMSE, peak reconstruction, and Contract 2.",
   "fit_split": "train only: 320 events / 2560 rows",
   "prediction_split": "test only: 99 events / 792 rows",
   "prediction_start": "2025-07-19 18:30:00",
@@ -30,8 +30,66 @@
   },
   "lightgbm_parameters": {
     "learning_rate": 0.03,
-    "max_depth": 4,
-    "reg_lambda": 10.0,
+    "max_depth": 6,
+    "reg_alpha": 1.0,
+    "random_state": 42,
+    "n_jobs": 1,
+    "deterministic": true,
+    "force_col_wise": true,
+    "verbosity": -1,
+    "num_leaves": 23,
+    "min_child_samples": 10,
+    "n_estimators": 150,
+    "reg_lambda": 1.0
+  },
+  "regime_parameters": {
+    "concert": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 15,
+      "min_child_samples": 20,
+      "n_estimators": 150,
+      "reg_lambda": 0.1
+    },
+    "baseball": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 20,
+      "n_estimators": 150,
+      "reg_lambda": 5.0
+    },
+    "arena_sports": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 10,
+      "n_estimators": 250,
+      "reg_lambda": 0.0
+    }
+  },
+  "fare_target_mode": "log_ratio",
+  "fare_lightgbm_parameters": {
+    "learning_rate": 0.03,
+    "max_depth": 6,
     "reg_alpha": 1.0,
     "random_state": 42,
     "n_jobs": 1,
@@ -39,19 +97,133 @@
     "force_col_wise": true,
     "verbosity": -1,
     "num_leaves": 7,
-    "min_child_samples": 64,
-    "n_estimators": 250
+    "min_child_samples": 10,
+    "n_estimators": 150,
+    "reg_lambda": 0.1
   },
-  "dataset_sha256": "ab74022b9d9dee4434dd05cad8d9fa743c5685570d0792885096d54d62df85b6",
+  "fare_regime_parameters": {
+    "concert": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 23,
+      "min_child_samples": 10,
+      "n_estimators": 150,
+      "reg_lambda": 0.0
+    },
+    "baseball": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 15,
+      "min_child_samples": 20,
+      "n_estimators": 150,
+      "reg_lambda": 1.0
+    },
+    "arena_sports": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 10,
+      "n_estimators": 250,
+      "reg_lambda": 0.1
+    }
+  },
+  "fare_metrics": {
+    "baseline_rmse": 18.247587757073216,
+    "lgbm_rmse": 13.050896864900283,
+    "rmse_reduction_pct": 28.478782847111212
+  },
+  "pay_target_mode": "log_ratio",
+  "pay_lightgbm_parameters": {
+    "learning_rate": 0.03,
+    "max_depth": 6,
+    "reg_alpha": 1.0,
+    "random_state": 42,
+    "n_jobs": 1,
+    "deterministic": true,
+    "force_col_wise": true,
+    "verbosity": -1,
+    "num_leaves": 7,
+    "min_child_samples": 32,
+    "n_estimators": 150,
+    "reg_lambda": 1.0
+  },
+  "pay_regime_parameters": {
+    "concert": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 32,
+      "n_estimators": 150,
+      "reg_lambda": 0.0
+    },
+    "baseball": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 20,
+      "n_estimators": 150,
+      "reg_lambda": 5.0
+    },
+    "arena_sports": {
+      "learning_rate": 0.03,
+      "max_depth": 6,
+      "reg_alpha": 1.0,
+      "random_state": 42,
+      "n_jobs": 1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "num_leaves": 7,
+      "min_child_samples": 10,
+      "n_estimators": 150,
+      "reg_lambda": 5.0
+    }
+  },
+  "pay_metrics": {
+    "baseline_rmse": 12.811487577292306,
+    "lgbm_rmse": 8.836388259647208,
+    "rmse_reduction_pct": 31.027617157360826
+  },
+  "dataset_sha256": "040b54c24cdad256ffdcb82013ef85d2558a09a38373516894c3098a9e4033f0",
   "versions": {
-    "numpy": "2.5.5",
+    "numpy": "2.5.4",
     "scipy": "1.18.1",
-    "pandas": "3.1.1",
-    "pyarrow": "26.0.1",
+    "pandas": "3.0.6",
+    "pyarrow": "26.0.0",
     "scikit-learn": "1.9.1",
     "lightgbm": "4.7.0",
     "joblib": "1.6.0",
     "matplotlib": "3.11.2",
-    "pytest": "9.2.0"
+    "pytest": "9.1.1"
   }
 }

@@ -41,3 +41,18 @@ def test_interim_manifest_covers_configured_zones(tmp_path):
         (tmp_path/name).touch()
     m = interim_manifest(tmp_path, zones=[93,253])
     assert m == [{'path':str(tmp_path/f'venue_trips_2025-0{i}.parquet'),'month':f'2025-0{i}','zones':[93,253]} for i in (1,2)]
+
+
+def test_zone_fares_computed_per_zone_and_bucket(tmp_path):
+    path = tmp_path / 'trips_with_fares.parquet'
+    pd.DataFrame({
+        'pickup_datetime': pd.to_datetime([
+            '2025-07-20 23:45:00', '2025-07-20 23:50:00', '2025-07-20 23:52:00',
+        ]),
+        'PULocationID': [93, 93, 253],
+        'base_passenger_fare': [30.0, 40.0, 22.5],
+    }).to_parquet(path)
+    result = build_history([{'path': str(path), 'month': '2025-07', 'zones': [253, 93, 57]}], *frames())
+    buckets = result['events']['test']['buckets']
+    assert buckets[0]['zone_fares'] == {'93': 35.0, '253': 22.5, '57': None}
+    assert buckets[1]['zone_fares'] == {'93': None, '253': None, '57': None}

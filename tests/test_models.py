@@ -9,7 +9,10 @@ from src.models.evaluate import (
     compute_metrics, compute_r2, grouped_metrics, persistence_predictions,
     rmse_improvement, supplemental_evaluation,
 )
-from src.models.train import compare_xgboost, select_model, train_validate
+from src.models.regime import event_regime, event_regime_series
+from src.models.train import (
+    compare_xgboost, compute_log_ratio_target, lgbm_monotone_constraints, select_model, train_validate,
+)
 from src.models.diagnostics import anomaly_flags, cross_venue_transfer, score_groups
 from src.features.modeling import make_preprocessor
 from tests.test_modeling_features import curve
@@ -198,6 +201,49 @@ class TrainingTests(unittest.TestCase):
         # A negative constant target remains negative after training and prediction.
         X_val = result["preprocessor"].transform(data[split.split == "val"])
         self.assertTrue((result["models"]["ridge"].predict(X_val) < 0).all())
+
+    def test_regime_routing_and_log_ratio_target(self):
+        self.assertEqual(event_regime({"venue_zone_id": 181, "event_type": "concert"}), "concert")
+        self.assertEqual(event_regime({"venue_zone_id": 181, "event_type": "music_dance_event"}), "concert")
+        self.assertEqual(event_regime({"venue_zone_id": 93, "event_type": "concert"}), "concert")
+        self.assertEqual(event_regime({"venue_zone_id": 93, "event_type": "baseball"}), "baseball")
+        self.assertEqual(event_regime({"venue_zone_id": 181, "event_type": "basketball"}), "arena_sports")
+        self.assertEqual(event_regime({"venue_zone_id": 181, "event_type": "boxing"}), "arena_sports")
+
+        # >= 20 training events in concert & baseball triggers per-regime sub-models; arena_sports (<20) falls back
+        days = pd.date_range("2024-01-01", periods=95)
+        frames = []
+        for i, day in enumerate(days):
+            slot = i % 5
+            if slot in (0, 1):
+                frames.append(curve(day, venue=181, event_type="concert", attendance=15000).assign(surge_delta=50.0))
+            elif slot in (2, 3):
+                frames.append(curve(day, venue=93, event_type="baseball", attendance=35000).assign(surge_delta=120.0))
+            else:
+                frames.append(curve(day, venue=181, event_type="basketball", attendance=17000).assign(surge_delta=20.0))
+        data = pd.concat(frames, ignore_index=True)
+        small_search = [{"num_leaves": 3, "min_child_samples": 5, "n_estimators": 5}]
+        with patch("src.models.train.LGBM_SEARCH", small_search):
+            result = train_validate(data)
+        wrapper = result["models"]["lightgbm"]
+        self.assertIn("concert", wrapper.regime_pipelines)
+        self.assertIn("baseball", wrapper.regime_pipelines)
+        self.assertNotIn("arena_sports", wrapper.regime_pipelines)
+        self.assertEqual(result["selected_params"]["regimes"]["arena_sports"]["fallback"], "global")
+        sample = data.iloc[:24]
+        preds = wrapper.predict(sample)
+        contrib = wrapper.predict_contributions(sample)
+        np.testing.assert_allclose(contrib.sum(axis=1), preds)
+        self.assertEqual(wrapper.shap_values(sample).shape, (24, len(wrapper.global_feature_names)))
+
+        ratios = compute_log_ratio_target([40.0, 0.2], [20.0, 0.5])
+        np.testing.assert_allclose(ratios, [np.log(2.0), np.log(1.0 / 1.0)])
+        constraints = lgbm_monotone_constraints(wrapper.global_preprocessor)
+        names = wrapper.global_preprocessor.get_feature_names_out().tolist()
+        self.assertEqual(constraints, [1 if n in ("precipitation_mm", "is_raining") else 0 for n in names])
+        dry = sample.assign(precipitation_mm=0.0)
+        wet = sample.assign(precipitation_mm=5.0)
+        self.assertTrue((wrapper.predict(wet) >= wrapper.predict(dry) - 1e-12).all())
 
 
 if __name__ == "__main__":

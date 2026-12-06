@@ -3,6 +3,17 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MetricsPanel from "./metrics-panel";
 import HistoryMap from "./history-map";
+import RiderView from "./rider-view";
+import DriverView from "./driver-view";
+import EgressZoneMap from "./egress-zone-map";
+import {
+  computeEmpiricalZoneProfile,
+  formatCurrency,
+  formatMinutesOffsetClock,
+  HistoryPayload,
+  ScenarioPresetPayload,
+  VenueMapConfig,
+} from "@/lib/showcase";
 import {
   apiGet,
   apiPost,
@@ -17,7 +28,7 @@ import {
   VENUES,
 } from "@/lib/contracts";
 
-type View = "events" | "simulate" | "metrics";
+type View = "rider" | "driver" | "simulate" | "events" | "metrics";
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -29,6 +40,8 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
   if (name === "activity") return <svg {...common}><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>;
   if (name === "clock") return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>;
   if (name === "chevron") return <svg {...common}><path d="m7 10 5 5 5-5"/></svg>;
+  if (name === "menu") return <svg {...common}><path d="M4 7h16M4 12h16M4 17h16"/></svg>;
+  if (name === "close") return <svg {...common}><path d="M6 6l12 12M18 6 6 18"/></svg>;
   return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>;
 }
 
@@ -134,14 +147,156 @@ function friendlyWarning(warning: string) {
 const DEFAULT_SIM_VENUE: VenueZoneId = 93;
 const DEFAULT_SIM_END = "2025-10-11T22:30";
 
-function SimulationForm({ options, result, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; result: SimulationResponse | null; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: boolean }) => Promise<string | null>; onReset: () => void }) {
-  const [venueId, setVenueId] = useState<VenueZoneId>(DEFAULT_SIM_VENUE);
-  const [eventType, setEventType] = useState("");
-  const [eventEnd, setEventEnd] = useState(DEFAULT_SIM_END);
-  const [attendance, setAttendance] = useState("");
-  const [rain, setRain] = useState(false);
+function SimMetricChart({
+  title,
+  ariaLabel,
+  buckets,
+  getBaseline,
+  getPredicted,
+  isCurrency = false,
+  predColor = "#6595ed",
+  predLabel = "LightGBM forecast",
+  baseLabel = "Typical baseline",
+}: {
+  title: string;
+  ariaLabel: string;
+  buckets: DemandBucket[];
+  getBaseline: (b: DemandBucket) => number | null | undefined;
+  getPredicted: (b: DemandBucket) => number | null | undefined;
+  isCurrency?: boolean;
+  predColor?: string;
+  predLabel?: string;
+  baseLabel?: string;
+}) {
+  const width = 900;
+  const height = 250;
+  const left = 54;
+  const right = 14;
+  const top = 16;
+  const bottom = 36;
+  const vals = buckets
+    .flatMap((b) => [getBaseline(b), getPredicted(b)])
+    .filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+  const rawMin = vals.length ? Math.min(...vals) : 0;
+  const rawMax = vals.length ? Math.max(...vals) : 20;
+  const yMin = isCurrency ? Math.max(0, Math.floor(rawMin * 0.85)) : 0;
+  const yMax = isCurrency
+    ? Math.max(yMin + 5, Math.ceil(rawMax * 1.12))
+    : Math.max(10, Math.ceil((rawMax * 1.15) / 10) * 10);
+  const span = Math.max(1e-6, yMax - yMin);
+
+  const x = (index: number) =>
+    left + (buckets.length <= 1 ? 0 : (index * (width - left - right)) / (buckets.length - 1));
+  const y = (value: number) =>
+    top + (height - top - bottom) * (1 - (value - yMin) / span);
+
+  const buildPath = (select: (b: DemandBucket) => number | null | undefined) => {
+    const pts: string[] = [];
+    buckets.forEach((b, i) => {
+      const v = select(b);
+      if (v !== null && v !== undefined && Number.isFinite(v)) {
+        pts.push(`${pts.length === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+      }
+    });
+    return pts.join(" ");
+  };
+
+  // Shaded surge band between baseline and predicted curves
+  const surgeBandPath = (() => {
+    const topPts: string[] = [];
+    const botPts: string[] = [];
+    buckets.forEach((b, i) => {
+      const pv = getPredicted(b);
+      const bv = getBaseline(b);
+      if (pv != null && bv != null && Number.isFinite(pv) && Number.isFinite(bv)) {
+        topPts.push(`${topPts.length === 0 ? "M" : "L"}${x(i).toFixed(1)},${y(pv).toFixed(1)}`);
+        botPts.unshift(`L${x(i).toFixed(1)},${y(bv).toFixed(1)}`);
+      }
+    });
+    return topPts.length >= 2 ? `${topPts.join(" ")} ${botPts.join(" ")} Z` : "";
+  })();
+
+  const predPath = buildPath(getPredicted);
+  const basePath = buildPath(getBaseline);
+  const gridValues = [yMin, Math.round((yMin + yMax) / 2), yMax];
+  const fmt = (v: number) => (isCurrency ? `$${v.toFixed(2)}` : `${Math.round(v)}`);
+  const gradId = `simBand-${title.replaceAll(/[^a-zA-Z0-9]/g, "")}`;
+
+  return (
+    <div className="chart-wrap">
+      <div className="section-label" style={{ marginBottom: 6 }}>
+        <span>{title}</span>
+      </div>
+      <svg className="demand-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel}>
+        <defs>
+          <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor={predColor} stopOpacity="0.28" />
+            <stop offset="100%" stopColor={predColor} stopOpacity="0.06" />
+          </linearGradient>
+        </defs>
+        {gridValues.map((value) => (
+          <g key={value}>
+            <line x1={left} x2={width - right} y1={y(value)} y2={y(value)} className="chart-grid" />
+            <text x={left - 10} y={y(value) + 4} textAnchor="end" className="chart-axis">
+              {isCurrency ? `$${value}` : value}
+            </text>
+          </g>
+        ))}
+        {surgeBandPath && <path d={surgeBandPath} fill={`url(#${gradId})`} />}
+        {basePath && <path d={basePath} className="chart-line baseline-line" />}
+        {predPath && <path d={predPath} className="chart-line" style={{ stroke: predColor }} />}
+        {buckets.map((bucket, index) => {
+          const pv = getPredicted(bucket);
+          const bv = getBaseline(bucket);
+          return (
+            <g key={`${bucket.mins_since_end}-${index}`}>
+              {bv != null && (
+                <circle cx={x(index)} cy={y(bv)} r="3.2" fill="#aab2aa" stroke="#fff" strokeWidth="1.5">
+                  <title>{`${baseLabel}: ${fmt(bv)}`}</title>
+                </circle>
+              )}
+              {pv != null && (
+                <circle cx={x(index)} cy={y(pv)} r="4.6" fill="#fff" stroke={predColor} strokeWidth="2.2">
+                  <title>{`${predLabel}: ${fmt(pv)}`}</title>
+                </circle>
+              )}
+              <text x={x(index)} y={height - 12} textAnchor="middle" className="chart-axis">
+                {bucket.mins_since_end > 0 ? `+${bucket.mins_since_end}` : bucket.mins_since_end}
+              </text>
+            </g>
+          );
+        })}
+        <text x={width - right} y={height - 1} textAnchor="end" className="chart-axis">
+          MINUTES FROM EVENT END
+        </text>
+      </svg>
+      <div className="chart-legend">
+        <span><i className="legend-dot" style={{ background: predColor }} />{predLabel}</span>
+        <span><i className="legend-dot baseline-dot" />{baseLabel}</span>
+      </div>
+    </div>
+  );
+}
+
+function SimulationForm({ options, preset, result, simulatedVenueId, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; preset: ScenarioPresetPayload | null; result: SimulationResponse | null; simulatedVenueId: VenueZoneId; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: boolean }) => Promise<string | null>; onReset: () => void }) {
+  const [venueId, setVenueId] = useState<VenueZoneId>(preset?.venue_zone_id ?? DEFAULT_SIM_VENUE);
+  const [eventType, setEventType] = useState(preset?.event_type ?? "");
+  const [eventEnd, setEventEnd] = useState(preset?.estimated_event_end ?? DEFAULT_SIM_END);
+  const [attendance, setAttendance] = useState(preset?.attendance != null ? String(preset.attendance) : "");
+  const [rain, setRain] = useState(preset?.rain ?? false);
+  const [simPersona, setSimPersona] = useState<"rider" | "driver">("rider");
   const [formError, setFormError] = useState("");
   const eventTypes = options?.event_types[String(venueId)] ?? [];
+
+  useEffect(() => {
+    if (!preset) return;
+    setVenueId(preset.venue_zone_id);
+    setEventType(preset.event_type);
+    setEventEnd(preset.estimated_event_end);
+    setAttendance(preset.attendance != null ? String(preset.attendance) : "");
+    setRain(preset.rain);
+    setFormError("");
+  }, [preset]);
 
   useEffect(() => {
     if (eventTypes.length && !eventTypes.includes(eventType)) setEventType(eventTypes[0]);
@@ -185,22 +340,199 @@ function SimulationForm({ options, result, resultError, busy, onSubmit, onReset 
       <div className="sim-submit-row"><span><Icon name="info" size={15}/> Missing optional values fall back automatically.</span><div className="sim-actions"><button type="button" className="secondary-button" onClick={handleReset}>Reset</button><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div></div>
     </form>
     <div className="sim-result">
-      <div className="sim-result-head"><SectionLabel right={"WHAT-IF"}>SIMULATION OUTPUT</SectionLabel><span className="model-pill">PRIMARY MODEL · LIGHTGBM</span></div>
-      <SimulationResultPanel result={result} busy={busy} error={resultError}/>
+      <div className="sim-result-head">
+        <SectionLabel right="WHAT-IF">SIMULATION OUTPUT</SectionLabel>
+        <div className="sim-persona-toggle" role="group" aria-label="Scenario persona toggle">
+          <button
+            type="button"
+            aria-pressed={simPersona === "rider"}
+            className={simPersona === "rider" ? "sim-persona-active" : ""}
+            onClick={() => setSimPersona("rider")}
+          >
+            Rider What-If
+          </button>
+          <button
+            type="button"
+            aria-pressed={simPersona === "driver"}
+            className={simPersona === "driver" ? "sim-persona-active" : ""}
+            onClick={() => setSimPersona("driver")}
+          >
+            Driver What-If
+          </button>
+        </div>
+      </div>
+      <SimulationResultPanel result={result} venueZoneId={simulatedVenueId} persona={simPersona} busy={busy} error={resultError}/>
     </div>
   </div>;
 }
 
-function SimulationResultPanel({ result, busy, error }: { result: SimulationResponse | null; busy: boolean; error: string }) {
+function SimulationResultPanel({
+  result,
+  venueZoneId,
+  persona,
+  busy,
+  error,
+}: {
+  result: SimulationResponse | null;
+  venueZoneId: VenueZoneId;
+  persona: "rider" | "driver";
+  busy: boolean;
+  error: string;
+}) {
+  const [history, setHistory] = useState<HistoryPayload | null>(null);
+  const [venues, setVenues] = useState<VenueMapConfig | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/maps/history.json").then((r) => (r.ok ? (r.json() as Promise<HistoryPayload>) : null)),
+      fetch("/maps/venues.json").then((r) => (r.ok ? (r.json() as Promise<VenueMapConfig>) : null)),
+    ])
+      .then(([h, v]) => {
+        if (!active) return;
+        if (h) setHistory(h);
+        if (v) setVenues(v);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const data = result;
-  if (busy) return <EmptyCurve text="The model is building your scenario curve…"/>;
+  if (busy) return <EmptyCurve text="The model is building your scenario curves…"/>;
   if (!data && error) return <div className="sim-placeholder"><div className="inline-error">{error}</div></div>;
-  if (!data) return <div className="sim-placeholder"><div className="placeholder-glyph"><Icon name="activity" size={25}/></div><h3>Your forecast will appear here</h3><p>Choose a venue, event type, and estimated end time, then generate the 8-bucket demand curve.</p><div className="placeholder-steps"><span>01 <b>Set the scenario</b></span><span>02 <b>Generate the curve</b></span><span>03 <b>Inspect surge vs. baseline</b></span></div></div>;
-  const peak = Math.max(...data.buckets.map((bucket) => bucket.surge_predicted));
-  const peakBucket = data.buckets.find((bucket) => bucket.surge_predicted === peak);
+  if (!data) return <div className="sim-placeholder"><div className="placeholder-glyph"><Icon name="activity" size={25}/></div><h3>Your forecast will appear here</h3><p>Choose a venue, event type, and estimated end time, then generate predicted Demand, Passenger Fare, Driver Pay, and live catchment zone dynamics.</p><div className="placeholder-steps"><span>01 <b>Set the scenario</b></span><span>02 <b>Toggle Rider vs. Driver What-If</b></span><span>03 <b>Scrub the 1-min egress zone radar</b></span></div></div>;
+
+  const peakSurge = Math.max(...data.buckets.map((bucket) => bucket.surge_predicted));
+  const peakDemand = Math.max(...data.buckets.map((bucket) => bucket.predicted));
+  const peakDemandBucket = data.buckets.find((bucket) => bucket.predicted === peakDemand);
+  const eventEndIso = data.buckets.find((b) => b.mins_since_end === 0)?.time_bin ?? data.buckets[0]?.time_bin ?? "2025-10-11T22:30:00";
+
+  const farePairs = data.buckets
+    .map((b) => ({ pred: b.fare_predicted, base: b.fare_baseline }))
+    .filter((x): x is { pred: number; base: number } => x.pred != null && x.base != null);
+  const payPairs = data.buckets
+    .map((b) => ({ pred: b.pay_predicted, base: b.pay_baseline }))
+    .filter((x): x is { pred: number; base: number } => x.pred != null && x.base != null);
+
+  const peakFareRow = farePairs.reduce<{ pred: number; base: number } | null>(
+    (best, cur) => (!best || cur.pred > best.pred ? cur : best),
+    null,
+  );
+  const peakPayRow = payPairs.reduce<{ pred: number; base: number } | null>(
+    (best, cur) => (!best || cur.pred > best.pred ? cur : best),
+    null,
+  );
+
+  const zoneList = venues?.[String(venueZoneId)]?.zones ?? [venueZoneId];
+  const zoneProfile = computeEmpiricalZoneProfile(history, venueZoneId, zoneList);
+  const estWalkSavings =
+    peakFareRow && zoneProfile.bestSpilloverZoneId !== null && zoneProfile.bestDiscountRatio < 1
+      ? peakFareRow.pred * (1 - zoneProfile.bestDiscountRatio)
+      : null;
+
   return <div className="sim-result-content">
-    <div className="sim-kpis"><div><small>PEAK TOTAL DEMAND</small><strong>{Math.round(Math.max(...data.buckets.map((bucket) => bucket.predicted)))}</strong><span>pickups / 15 min</span></div><div><small>MAX FORECAST SURGE</small><strong className={peak >= 0 ? "positive" : "negative"}>{peak >= 0 ? "+" : ""}{Math.round(peak)}</strong><span>{peakBucket ? formatOffset(peakBucket.mins_since_end) : "from event end"}</span></div></div>
+    {persona === "rider" ? (
+      <div className="sim-kpis sim-kpis-3">
+        <div>
+          <small>PEAK PREDICTED FARE</small>
+          <strong>{peakFareRow ? formatCurrency(peakFareRow.pred) : "—"}</strong>
+          <span>{peakFareRow ? `vs. ${formatCurrency(peakFareRow.base)} baseline` : "pricing unavailable"}</span>
+        </div>
+        <div>
+          <small>FARE SURGE MULTIPLIER</small>
+          <strong className="positive">
+            {peakFareRow ? `${(peakFareRow.pred / Math.max(0.01, peakFareRow.base)).toFixed(1)}×` : "—"}
+          </strong>
+          <span>vs. clean-week baseline</span>
+        </div>
+        <div>
+          <small>EST. SPILLOVER WALK SAVINGS</small>
+          <strong>
+            {estWalkSavings !== null && zoneProfile.bestSpilloverZoneId !== null
+              ? `Save ${formatCurrency(estWalkSavings)}`
+              : "—"}
+          </strong>
+          <span>
+            {zoneProfile.bestSpilloverZoneId !== null
+              ? `walk to Zone ${zoneProfile.bestSpilloverZoneId} vs. front door`
+              : "empirical zone ratio"}
+          </span>
+        </div>
+      </div>
+    ) : (
+      <div className="sim-kpis sim-kpis-3">
+        <div>
+          <small>PEAK DRIVER PAY</small>
+          <strong>{peakPayRow ? `${formatCurrency(peakPayRow.pred)}/trip` : "—"}</strong>
+          <span>{peakPayRow ? `vs. ${formatCurrency(peakPayRow.base)} baseline` : "pricing unavailable"}</span>
+        </div>
+        <div>
+          <small>PEAK TOTAL DEMAND</small>
+          <strong>{Math.round(peakDemand)} pickups/15m</strong>
+          <span className={peakSurge >= 0 ? "positive" : "negative"}>
+            {peakSurge >= 0 ? "+" : ""}{Math.round(peakSurge)} above baseline
+          </span>
+        </div>
+        <div>
+          <small>OPTIMAL STAGING WINDOW</small>
+          <strong>{formatMinutesOffsetClock(eventEndIso, -15).split(" · ")[0]}</strong>
+          <span>15 min before event end ({peakDemandBucket ? `peak ${peakDemandBucket.mins_since_end >= 0 ? `+${peakDemandBucket.mins_since_end}m` : `${peakDemandBucket.mins_since_end}m`}` : "egress"})</span>
+        </div>
+      </div>
+    )}
+
+    {persona === "rider" ? (
+      farePairs.length > 0 && (
+        <SimMetricChart
+          title="PASSENGER FARE CURVE ($ · ZOOMED)"
+          ariaLabel="Predicted passenger fare curve"
+          buckets={data.buckets}
+          getBaseline={(b) => b.fare_baseline}
+          getPredicted={(b) => b.fare_predicted}
+          isCurrency
+          predColor="#d18f2b"
+          predLabel="Predicted fare ($)"
+          baseLabel="Baseline fare ($)"
+        />
+      )
+    ) : (
+      payPairs.length > 0 && (
+        <SimMetricChart
+          title="DRIVER PAY CURVE ($/TRIP · ZOOMED)"
+          ariaLabel="Predicted driver pay curve"
+          buckets={data.buckets}
+          getBaseline={(b) => b.pay_baseline}
+          getPredicted={(b) => b.pay_predicted}
+          isCurrency
+          predColor="#628a3c"
+          predLabel="Predicted driver pay ($)"
+          baseLabel="Baseline driver pay ($)"
+        />
+      )
+    )}
+
+    <div className="section-label" style={{ marginTop: 8 }}>
+      <span>{persona === "rider" ? "PICKUP DEMAND CURVE" : "PICKUP DEMAND SURGE CURVE"}</span>
+    </div>
     <DemandChart buckets={data.buckets} mode="simulated"/>
+
+    <div className="sim-map-wrap">
+      <div className="section-label" style={{ marginBottom: 10 }}>
+        <span>SCENARIO ZONE RADAR · 1-MIN AUTO-PLAY</span>
+        <span className="section-label-right">{persona === "rider" ? "CHEAPEST WALK ZONES" : "HIGHEST STAGING VOLUME"}</span>
+      </div>
+      <EgressZoneMap
+        venueZoneId={venueZoneId}
+        eventEndIso={eventEndIso}
+        eventTitle={`${VENUES[venueZoneId].name} Scenario`}
+        mode={persona}
+        simulatedBuckets={data.buckets}
+        externalHistory={history}
+      />
+    </div>
+
     <div className="sim-meta"><span><Icon name="calendar" size={15}/>{data.is_weekend ? "Weekend" : "Weekday"}</span><span><Icon name="cloud" size={15}/>{data.precipitation_mm === 0 ? "No rain" : `${data.precipitation_mm} mm/hr rain`}</span></div>
     {!!data.defaults_used.length && <div className="notice-box notice-default"><strong>Defaults applied</strong><span>{data.defaults_used.map((name) => name.replaceAll("_", " ")).join(" · ")}</span></div>}
     {!!data.warnings.length && <div className="notice-stack">{data.warnings.map((warning) => <div className="notice-box notice-warning" key={warning}><Icon name="info" size={16}/><span>{friendlyWarning(warning)}</span></div>)}</div>}
@@ -208,11 +540,13 @@ function SimulationResultPanel({ result, busy, error }: { result: SimulationResp
 }
 
 export default function DashboardPage() {
-  const [view, setView] = useState<View>("events");
+  const [view, setView] = useState<View>("rider");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [venueId, setVenueId] = useState<VenueZoneId>(93);
   const [eventType, setEventType] = useState("all");
   const [venueEvents, setVenueEvents] = useState<VenueEvent[]>([]);
   const eventsRequest = useRef(0);
+  const pendingInspectRef = useRef<{ venueZoneId: VenueZoneId; eventType: string; eventId?: string } | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [buckets, setBuckets] = useState<DemandBucket[]>([]);
   const [options, setOptions] = useState<SimulateOptions | null>(null);
@@ -220,7 +554,9 @@ export default function DashboardPage() {
   const [curveLoading, setCurveLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
   const [curveError, setCurveError] = useState("");
+  const [simPreset, setSimPreset] = useState<ScenarioPresetPayload | null>(null);
   const [simulation, setSimulation] = useState<SimulationResponse | null>(null);
+  const [simulatedVenueId, setSimulatedVenueId] = useState<VenueZoneId>(DEFAULT_SIM_VENUE);
   const [simulationLoading, setSimulationLoading] = useState(false);
   const [simulationError, setSimulationError] = useState("");
   const simRequestRef = useRef(0);
@@ -240,11 +576,23 @@ export default function DashboardPage() {
     const requestId = ++eventsRequest.current;
     setEventsLoading(true); setEventsError(""); setVenueEvents([]); setSelectedId("");
     try {
-      // Historical types come from the event catalog, not simulation eligibility.
       const nextEvents = await apiGet<VenueEvent[]>(`events?venue_zone_id=${venueId}`);
       if (requestId !== eventsRequest.current) return;
       nextEvents.sort((a, b) => a.event_start.localeCompare(b.event_start));
       setVenueEvents(nextEvents);
+      const pending = pendingInspectRef.current;
+      if (pending && pending.venueZoneId === venueId) {
+        pendingInspectRef.current = null;
+        const exact = pending.eventId ? nextEvents.find((e) => e.event_id === pending.eventId) : undefined;
+        if (exact) {
+          setEventType("all");
+          setSelectedId(exact.event_id);
+        } else if (nextEvents.some((e) => e.event_type === pending.eventType)) {
+          setEventType(pending.eventType);
+        } else {
+          setEventType("all");
+        }
+      }
     } catch (caught) {
       if (requestId !== eventsRequest.current) return;
       setEventsError(caught instanceof Error ? caught.message : "Could not load events.");
@@ -289,7 +637,9 @@ export default function DashboardPage() {
 
   const resetScenarioLab = useCallback(() => {
     ++simRequestRef.current;
+    setSimPreset(null);
     setSimulation(null);
+    setSimulatedVenueId(DEFAULT_SIM_VENUE);
     setSimulationError("");
     setSimulationLoading(false);
   }, []);
@@ -308,6 +658,7 @@ export default function DashboardPage() {
     try {
       const result = await apiPost<SimulationResponse>("simulate", payload);
       if (requestId !== simRequestRef.current) return null;
+      setSimulatedVenueId(payload.venue_zone_id);
       setSimulation(result);
       return null;
     } catch (caught) {
@@ -320,18 +671,120 @@ export default function DashboardPage() {
     }
   }, []);
 
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
+
   function handleViewChange(nextView: View) {
+    setDrawerOpen(false);
     if (nextView === view) return;
     if (view === "simulate" || nextView === "simulate") resetScenarioLab();
     setView(nextView);
   }
 
+  const handleSimulatePreset = useCallback((preset: ScenarioPresetPayload) => {
+    setDrawerOpen(false);
+    resetScenarioLab();
+    setSimPreset({ ...preset });
+    setSimulatedVenueId(preset.venue_zone_id);
+    setView("simulate");
+  }, [resetScenarioLab]);
+
   return <main className="dashboard-shell">
-    <header className="topbar"><div className="brand"><span>SURGE<span className="brand-light">EGRESS</span></span><span className="brand-tag">DEMAND INTELLIGENCE</span></div><div className="topbar-right"><span className="topbar-date">NYC · 2025 HOLDOUT</span><div className="avatar">SE</div></div></header>
+    <header className="topbar">
+      <div className="brand"><span>SURGE<span className="brand-light">EGRESS</span></span><span className="brand-tag">DEMAND INTELLIGENCE</span></div>
+      <div className="topbar-right">
+        <span className="topbar-date">NYC · 2025 HOLDOUT</span>
+        <div className="avatar">SE</div>
+        <button
+          type="button"
+          className="drawer-toggle"
+          aria-label="Open navigation menu"
+          aria-expanded={drawerOpen}
+          onClick={() => setDrawerOpen(true)}
+        >
+          <Icon name="menu" size={19}/>
+        </button>
+      </div>
+    </header>
+
+    {drawerOpen && (
+      <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} role="presentation">
+        <aside
+          className="nav-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigation drawer"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="drawer-head">
+            <div>
+              <span className="eyebrow"><span className="eyebrow-dot"/>NAVIGATION</span>
+              <strong>SurgeEgress Views</strong>
+            </div>
+            <button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={() => setDrawerOpen(false)}>
+              <Icon name="close" size={18}/>
+            </button>
+          </div>
+
+          <div className="drawer-section">
+            <span className="drawer-label">PRODUCT VIEWS</span>
+            <button type="button" className={view === "rider" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("rider")}>
+              <span className="tab-index">01</span>
+              <div><strong>Rider View</strong><small>Passenger fare spikes &amp; cheapest pickup zones</small></div>
+            </button>
+            <button type="button" className={view === "driver" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("driver")}>
+              <span className="tab-index">02</span>
+              <div><strong>Driver View</strong><small>Pickup demand surges &amp; driver payouts</small></div>
+            </button>
+            <button type="button" className={view === "simulate" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("simulate")}>
+              <span className="tab-index">03</span>
+              <div><strong>Scenario Lab</strong><small>What-if demand, fare &amp; pay simulator</small></div>
+            </button>
+          </div>
+
+          <div className="drawer-section">
+            <span className="drawer-label">TECHNICAL BENCHMARKS</span>
+            <button type="button" className={view === "events" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("events")}>
+              <span className="tab-index">04</span>
+              <div><strong>Event Explorer (99 Holdout Events)</strong><small>Jul–Dec 2025 test split &amp; zone choropleths</small></div>
+            </button>
+            <button type="button" className={view === "metrics" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("metrics")}>
+              <span className="tab-index">05</span>
+              <div><strong>Model Performance &amp; SHAP</strong><small>LightGBM vs. baselines &amp; feature attribution</small></div>
+            </button>
+          </div>
+        </aside>
+      </div>
+    )}
+
     <div className="page-wrap">
-      <section className="hero-row"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Inspect held-out event performance or model a new what-if scenario across New York’s major venues.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
-      <div className="workspace-tabs"><button className={view === "events" ? "tab-active" : ""} onClick={() => handleViewChange("events")}><span className="tab-index">01</span>Event explorer</button><button className={view === "simulate" ? "tab-active" : ""} onClick={() => handleViewChange("simulate")}><span className="tab-index">02</span>Scenario lab<span className="tab-new">WHAT-IF</span></button><button className={view === "metrics" ? "tab-active" : ""} onClick={() => handleViewChange("metrics")}><span className="tab-index">03</span>Model performance</button><span className="tab-rule"/><span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span></div>
-      {view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
+      {view === "rider" && (
+        <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Forecast arena egress surges before doors open — see when fares spike and where to walk to pay less.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
+      )}
+      {view !== "rider" && (
+        <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Advance 15-minute demand, fare, and driver-payout forecasts across Barclays Center and Citi Field.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
+      )}
+
+      <div className="workspace-tabs">
+        <button className={view === "rider" ? "tab-active" : ""} onClick={() => handleViewChange("rider")}><span className="tab-index">01</span>Rider View</button>
+        <button className={view === "driver" ? "tab-active" : ""} onClick={() => handleViewChange("driver")}><span className="tab-index">02</span>Driver View</button>
+        <button className={view === "simulate" ? "tab-active" : ""} onClick={() => handleViewChange("simulate")}><span className="tab-index">03</span>Scenario Lab<span className="tab-new">WHAT-IF</span></button>
+        <span className="tab-rule"/>
+        {(view === "events" || view === "metrics") && (
+          <button type="button" className="drawer-active-badge" onClick={() => setDrawerOpen(true)}>
+            {view === "events" ? "04 · Event Explorer" : "05 · Model Performance & SHAP"} ☰
+          </button>
+        )}
+        <span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span>
+      </div>
+
+      {view === "rider" ? <RiderView onSimulatePreset={handleSimulatePreset}/> : view === "driver" ? <DriverView onSimulatePreset={handleSimulatePreset}/> : view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
         <section className="control-bar">
           <div className="venue-switch" role="group" aria-label="Venue selector"><button className={venueId === 93 ? "venue-selected" : ""} onClick={() => handleVenue(93)}><span className="venue-pip pip-citi"/>Citi Field</button><button className={venueId === 181 ? "venue-selected" : ""} onClick={() => handleVenue(181)}><span className="venue-pip pip-barclays"/>Barclays Center</button></div>
           <div className="filter-divider"/>
@@ -345,7 +798,7 @@ export default function DashboardPage() {
           <aside className="event-list-panel"><div className="panel-heading"><SectionLabel right={eventsLoading ? "LOADING" : `${events.length} EVENTS`}>HELD-OUT EVENTS</SectionLabel><p>July — December 2025 · test split</p></div><div className="event-list">{eventsLoading ? <EmptyCurve text="Loading venue events…"/> : eventsError ? <div className="event-empty">Check that the API is running, then retry.</div> : events.length ? events.map((event) => <EventRow key={event.event_id} event={event} selected={event.event_id === selectedId} onClick={() => setSelectedId(event.event_id)} />) : <div className="event-empty">No events match these filters.</div>}</div><div className="event-list-foot"><span>VENUE ZONE <b>{venueId}</b></span><span>TEST EVENTS ONLY</span></div></aside>
           <section className="event-detail-panel"><EventDetail event={selectedEvent} buckets={buckets} loading={curveLoading} error={curveError}/><div className="detail-foot"><span><i className="foot-status"/>ACTUALS FROM HELD-OUT TEST SET</span><span>PREDICTIONS PRECOMPUTED · NO LIVE INFERENCE</span></div></section>
         </section>
-      </> : <section className="sim-section"><SimulationForm options={options} result={simulation} resultError={simulationError} busy={simulationLoading} onSubmit={submitSimulation} onReset={resetScenarioLab}/><div className="sim-footnote">SIMULATIONS ARE WHAT-IF ESTIMATES · NOT OBSERVED EVENTS <span>·</span> MODEL WARNINGS AND DEFAULTS ARE SHOWN WITH THE RESULT</div></section>}
+      </> : <section className="sim-section"><SimulationForm options={options} preset={simPreset} result={simulation} simulatedVenueId={simulatedVenueId} resultError={simulationError} busy={simulationLoading} onSubmit={submitSimulation} onReset={resetScenarioLab}/><div className="sim-footnote">SIMULATIONS ARE WHAT-IF ESTIMATES · NOT OBSERVED EVENTS <span>·</span> MODEL WARNINGS AND DEFAULTS ARE SHOWN WITH THE RESULT</div></section>}
       <footer className="page-footer"><span>SurgeEgress <b>·</b> EGRESS DEMAND INTELLIGENCE</span><span>BARCLAYS CENTER <i/> CITI FIELD <i/> NEW YORK CITY</span></footer>
     </div>
   </main>;

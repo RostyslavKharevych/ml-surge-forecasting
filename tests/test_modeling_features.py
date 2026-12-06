@@ -100,6 +100,34 @@ class ModelingFeaturesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             prep.transform(data.assign(venue_zone_id=181.5))
 
+    def test_egress_shape_features_and_scaler_inclusion(self):
+        train = pd.concat([
+            curve("2024-01-01", venue=181, attendance=10000),
+            curve("2024-01-02", venue=93, attendance=40000),
+        ], ignore_index=True)
+        transformed = CurveFeatures().fit(train).transform(train)
+        # First 2 buckets (-30, -15) have is_post_end=0; remaining 6 (0..+75) have is_post_end=1
+        self.assertEqual(transformed.is_post_end.iloc[:8].tolist(), [0.0, 0.0] + [1.0] * 6)
+        # egress_gaussian peaks at +22.5m (symmetric at +15m and +30m)
+        g = transformed.egress_gaussian.iloc[:8].to_numpy()
+        self.assertAlmostEqual(g[2], np.exp(-0.5 * 1.0 ** 2))
+        self.assertAlmostEqual(g[3], g[4])  # +15 and +30 are equidistant from +22.5
+        np.testing.assert_allclose(transformed.attendance_x_egress.iloc[:8], 10000.0 * g)
+        # Barclays rows have zero Citi Field interaction features; Citi Field rows match attendance * egress
+        self.assertTrue((transformed.is_citi_field.iloc[:8] == 0.0).all())
+        self.assertTrue((transformed.citi_x_egress.iloc[:8] == 0.0).all())
+        self.assertTrue((transformed.citi_x_attendance_egress.iloc[:8] == 0.0).all())
+        self.assertTrue((transformed.is_citi_field.iloc[8:] == 1.0).all())
+        np.testing.assert_allclose(transformed.citi_x_egress.iloc[8:], g)
+        np.testing.assert_allclose(transformed.citi_x_attendance_egress.iloc[8:], 40000.0 * g)
+        prep = make_preprocessor().fit(train)
+        scaler = prep.named_steps["encode"].named_transformers_["numeric"]
+        self.assertEqual(len(scaler.mean_), len(transformed.columns) - 2)
+        scaled_names = scaler.get_feature_names_out().tolist()
+        for col in ("is_post_end", "egress_gaussian", "attendance_x_egress",
+                    "is_citi_field", "citi_x_egress", "citi_x_attendance_egress"):
+            self.assertIn(col, scaled_names)
+
 
 if __name__ == "__main__":
     unittest.main()
