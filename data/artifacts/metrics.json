@@ -1,6 +1,6 @@
 {
   "baseline_rmse": 81.13039996969339,
-  "ridge_rmse": 53.34858236247967,
+  "ridge_rmse": 53.34858236247973,
   "lgbm_rmse": 54.042629317721506,
   "rmse_reduction_pct": 33.38794171123356,
   "top_features": [

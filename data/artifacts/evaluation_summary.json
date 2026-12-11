@@ -12,15 +12,15 @@
     "baseline": {
       "label": "Zero-Surge Baseline",
       "rmse": 81.13039996969339,
-      "mae": 60.88219696969698,
+      "mae": 60.88219696969696,
       "rmse_reduction_pct": 0.0,
       "is_primary": false
     },
     "ridge": {
       "label": "Ridge Regression",
-      "rmse": 53.34858236247967,
-      "mae": 37.484048618336026,
-      "rmse_reduction_pct": 34.243412601924476,
+      "rmse": 53.34858236247973,
+      "mae": 37.484048618336125,
+      "rmse_reduction_pct": 34.2434126019244,
       "is_primary": false
     },
     "xgboost": {
@@ -33,7 +33,7 @@
     "lightgbm": {
       "label": "LightGBM Regressor",
       "rmse": 54.042629317721506,
-      "mae": 36.17675045422108,
+      "mae": 36.176750454221086,
       "rmse_reduction_pct": 33.38794171123356,
       "is_primary": true
     }
@@ -46,7 +46,7 @@
     },
     {
       "feature": "attendance_x_egress",
-      "mean_abs_shap": 10.260319813531993
+      "mean_abs_shap": 10.260321350667027
     },
     {
       "feature": "cos_time_of_day",
@@ -54,11 +54,11 @@
     },
     {
       "feature": "attendance_missing",
-      "mean_abs_shap": 4.948116089660268
+      "mean_abs_shap": 4.9450826701166655
     },
     {
       "feature": "temp_f",
-      "mean_abs_shap": 4.856487255506229
+      "mean_abs_shap": 4.856555278722264
     },
     {
       "feature": "month",
@@ -78,7 +78,7 @@
     },
     {
       "feature": "precipitation_mm",
-      "mean_abs_shap": 1.2737998114970688
+      "mean_abs_shap": 1.2733949860244482
     },
     {
       "feature": "is_holiday",
@@ -92,7 +92,7 @@
   "by_offset": [
     {
       "mins_since_end": -30,
-      "rmse": 62.80615755036491,
+      "rmse": 62.80615755036492,
       "mae": 38.97497790423119,
       "mean_actual": 52.970454545454544,
       "mean_pred": 42.32972640724011
@@ -108,7 +108,7 @@
       "mins_since_end": 0,
       "rmse": 54.12933930455227,
       "mae": 41.242711509722646,
-      "mean_actual": 68.7929292929293,
+      "mean_actual": 68.79292929292932,
       "mean_pred": 77.01663949044107
     },
     {
@@ -143,7 +143,7 @@
       "mins_since_end": 75,
       "rmse": 51.463302309811795,
       "mae": 32.758277876597035,
-      "mean_actual": 35.401767676767676,
+      "mean_actual": 35.40176767676768,
       "mean_pred": 24.427136674427558
     }
   ],
@@ -159,8 +159,8 @@
       "venue_zone_id": 181,
       "event_type": "art_exhibition",
       "event_count": 1,
-      "rmse": 23.968348419452603,
-      "mae": 19.360869056746182
+      "rmse": 23.968348419452596,
+      "mae": 19.360869056746186
     },
     {
       "venue_zone_id": 181,
@@ -173,15 +173,15 @@
       "venue_zone_id": 181,
       "event_type": "boxing",
       "event_count": 1,
-      "rmse": 13.75325539075165,
-      "mae": 11.104238404743338
+      "rmse": 13.753255390751669,
+      "mae": 11.104238404743349
     },
     {
       "venue_zone_id": 181,
       "event_type": "comedy",
       "event_count": 1,
       "rmse": 47.80841092637676,
-      "mae": 39.52944873787728
+      "mae": 39.529448737877274
     },
     {
       "venue_zone_id": 181,
@@ -194,7 +194,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "event_count": 33,
-      "rmse": 73.67925229636691,
+      "rmse": 73.67925229636693,
       "mae": 50.44147440406126
     },
     {
@@ -202,7 +202,7 @@
       "event_type": "wrestling",
       "event_count": 1,
       "rmse": 91.93806904044398,
-      "mae": 77.99008874336323
+      "mae": 77.99008874336322
     }
   ],
   "scatter_points": [
@@ -2259,7 +2259,7 @@
       "venue_zone_id": 181,
       "event_type": "art_exhibition",
       "mins_since_end": -30,
-      "surge_actual": -5.674999999999983,
+      "surge_actual": -5.675000000000011,
       "surge_predicted": -2.6078883324548947
     },
     {
@@ -2283,7 +2283,7 @@
       "venue_zone_id": 181,
       "event_type": "art_exhibition",
       "mins_since_end": 15,
-      "surge_actual": -24.42500000000004,
+      "surge_actual": -24.42500000000001,
       "surge_predicted": 21.384094058936096
     },
     {
@@ -2307,7 +2307,7 @@
       "venue_zone_id": 181,
       "event_type": "art_exhibition",
       "mins_since_end": 60,
-      "surge_actual": -5.174999999999983,
+      "surge_actual": -5.175000000000011,
       "surge_predicted": 1.9803395063886322
     },
     {
@@ -2347,7 +2347,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 15,
-      "surge_actual": 178.125,
+      "surge_actual": 178.12500000000003,
       "surge_predicted": 133.56497963596846
     },
     {
@@ -2355,7 +2355,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 71.4,
+      "surge_actual": 71.40000000000003,
       "surge_predicted": 60.09476951736115
     },
     {
@@ -2427,7 +2427,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 40.10000000000002,
+      "surge_actual": 40.10000000000005,
       "surge_predicted": 45.12213700048497
     },
     {
@@ -2491,7 +2491,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 38.474999999999966,
+      "surge_actual": 38.474999999999994,
       "surge_predicted": 27.221413892840168
     },
     {
@@ -2515,7 +2515,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 40.525000000000034,
+      "surge_actual": 40.525000000000006,
       "surge_predicted": 47.61306385584311
     },
     {
@@ -2547,7 +2547,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 3.625,
+      "surge_actual": 3.624999999999986,
       "surge_predicted": 45.625906831743364
     },
     {
@@ -2571,7 +2571,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": -7.900000000000006,
+      "surge_actual": -7.8999999999999915,
       "surge_predicted": 12.208009053974871
     },
     {
@@ -2619,7 +2619,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 26.375,
+      "surge_actual": 26.375000000000014,
       "surge_predicted": 37.02687366659537
     },
     {
@@ -2635,7 +2635,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 16.0,
+      "surge_actual": 16.000000000000014,
       "surge_predicted": 24.088928478412257
     },
     {
@@ -2675,7 +2675,7 @@
       "venue_zone_id": 181,
       "event_type": "wrestling",
       "mins_since_end": 30,
-      "surge_actual": 54.95,
+      "surge_actual": 54.95000000000002,
       "surge_predicted": 89.06870073977875
     },
     {
@@ -2707,7 +2707,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": -21.75,
+      "surge_actual": -21.749999999999986,
       "surge_predicted": 13.814783014244462
     },
     {
@@ -2723,7 +2723,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 87.65,
+      "surge_actual": 87.65000000000003,
       "surge_predicted": 92.03624380803805
     },
     {
@@ -2763,7 +2763,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 16.724999999999966,
+      "surge_actual": 16.724999999999994,
       "surge_predicted": 28.46568637429219
     },
     {
@@ -2819,7 +2819,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 23.724999999999994,
+      "surge_actual": 23.725000000000023,
       "surge_predicted": 13.272827148948231
     },
     {
@@ -2843,7 +2843,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": -7.599999999999994,
+      "surge_actual": -7.600000000000023,
       "surge_predicted": 11.156257652498704
     },
     {
@@ -2851,7 +2851,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 21.900000000000006,
+      "surge_actual": 21.900000000000034,
       "surge_predicted": 81.39761961406239
     },
     {
@@ -2859,7 +2859,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 15,
-      "surge_actual": 151.325,
+      "surge_actual": 151.32500000000002,
       "surge_predicted": 96.97032620003155
     },
     {
@@ -2931,7 +2931,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 24.25,
+      "surge_actual": 24.24999999999997,
       "surge_predicted": 38.979192433950416
     },
     {
@@ -2971,7 +2971,7 @@
       "venue_zone_id": 181,
       "event_type": "community_event",
       "mins_since_end": -15,
-      "surge_actual": -0.27499999999997726,
+      "surge_actual": -0.2750000000000057,
       "surge_predicted": -0.8448999829671495
     },
     {
@@ -3003,7 +3003,7 @@
       "venue_zone_id": 181,
       "event_type": "community_event",
       "mins_since_end": 45,
-      "surge_actual": -10.025000000000034,
+      "surge_actual": -10.025000000000006,
       "surge_predicted": 7.792565164786607
     },
     {
@@ -3019,7 +3019,7 @@
       "venue_zone_id": 181,
       "event_type": "community_event",
       "mins_since_end": 75,
-      "surge_actual": -21.224999999999966,
+      "surge_actual": -21.224999999999994,
       "surge_predicted": -2.7221285859030844
     },
     {
@@ -3035,7 +3035,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 48.025000000000006,
+      "surge_actual": 48.02499999999998,
       "surge_predicted": 79.97018176344407
     },
     {
@@ -3043,7 +3043,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 79.3,
+      "surge_actual": 79.29999999999998,
       "surge_predicted": 80.69012634950478
     },
     {
@@ -3211,7 +3211,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 14.674999999999983,
+      "surge_actual": 14.675000000000011,
       "surge_predicted": 21.104331399400376
     },
     {
@@ -3219,7 +3219,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": -29.625,
+      "surge_actual": -29.62500000000003,
       "surge_predicted": 79.41797272337388
     },
     {
@@ -3243,7 +3243,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 215.8,
+      "surge_actual": 215.80000000000007,
       "surge_predicted": 63.76788441590575
     },
     {
@@ -3363,7 +3363,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 38.900000000000006,
+      "surge_actual": 38.89999999999999,
       "surge_predicted": 80.51242869728715
     },
     {
@@ -3371,7 +3371,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 24.049999999999997,
+      "surge_actual": 24.05000000000001,
       "surge_predicted": 68.60811999039306
     },
     {
@@ -3435,7 +3435,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 27.150000000000006,
+      "surge_actual": 27.14999999999999,
       "surge_predicted": 68.60811999039306
     },
     {
@@ -3451,7 +3451,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 20.19999999999999,
+      "surge_actual": 20.200000000000003,
       "surge_predicted": 37.876777390434306
     },
     {
@@ -3515,7 +3515,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 48.82500000000002,
+      "surge_actual": 48.82499999999999,
       "surge_predicted": 29.63113767435445
     },
     {
@@ -3555,7 +3555,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 104.20000000000002,
+      "surge_actual": 104.2,
       "surge_predicted": 96.297317267322
     },
     {
@@ -3587,7 +3587,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 35.82500000000002,
+      "surge_actual": 35.82499999999996,
       "surge_predicted": 36.94392680096142
     },
     {
@@ -3595,7 +3595,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 31.92500000000001,
+      "surge_actual": 31.92500000000004,
       "surge_predicted": 31.171277189609405
     },
     {
@@ -3603,7 +3603,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 1.125,
+      "surge_actual": 1.1250000000000284,
       "surge_predicted": 85.71929632848067
     },
     {
@@ -3619,7 +3619,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 38.875,
+      "surge_actual": 38.87499999999997,
       "surge_predicted": 71.68540045464722
     },
     {
@@ -3627,7 +3627,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 41.05000000000001,
+      "surge_actual": 41.05000000000004,
       "surge_predicted": 54.84103587721573
     },
     {
@@ -3667,7 +3667,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 22.974999999999966,
+      "surge_actual": 22.974999999999994,
       "surge_predicted": 41.33516269310247
     },
     {
@@ -3675,7 +3675,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 59.79999999999998,
+      "surge_actual": 59.80000000000001,
       "surge_predicted": 51.82980331310177
     },
     {
@@ -3683,7 +3683,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 110.15000000000003,
+      "surge_actual": 110.14999999999998,
       "surge_predicted": 123.7595953174456
     },
     {
@@ -3691,7 +3691,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 15,
-      "surge_actual": 206.32500000000002,
+      "surge_actual": 206.32500000000005,
       "surge_predicted": 140.77886442381123
     },
     {
@@ -3699,7 +3699,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 102.55000000000001,
+      "surge_actual": 102.54999999999998,
       "surge_predicted": 63.43995885532215
     },
     {
@@ -3715,7 +3715,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 38.150000000000006,
+      "surge_actual": 38.14999999999998,
       "surge_predicted": 36.80686165931185
     },
     {
@@ -3731,7 +3731,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 63.32499999999996,
+      "surge_actual": 63.32499999999999,
       "surge_predicted": 77.25426179228327
     },
     {
@@ -3787,7 +3787,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 34.224999999999994,
+      "surge_actual": 34.224999999999966,
       "surge_predicted": 62.61954120673871
     },
     {
@@ -3811,7 +3811,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 30.075000000000003,
+      "surge_actual": 30.07499999999999,
       "surge_predicted": 75.19716353542886
     },
     {
@@ -3835,7 +3835,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 6.524999999999999,
+      "surge_actual": 6.525000000000006,
       "surge_predicted": 38.76820591779769
     },
     {
@@ -3851,7 +3851,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 18.224999999999994,
+      "surge_actual": 18.225,
       "surge_predicted": 61.220684765423584
     },
     {
@@ -3867,7 +3867,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 91.92500000000004,
+      "surge_actual": 91.92500000000001,
       "surge_predicted": 93.59516250653546
     },
     {
@@ -3875,7 +3875,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 151.17499999999998,
+      "surge_actual": 151.175,
       "surge_predicted": 95.92387139133541
     },
     {
@@ -3955,7 +3955,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 23.5,
+      "surge_actual": 23.500000000000014,
       "surge_predicted": 59.35164306318276
     },
     {
@@ -3971,7 +3971,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 7.150000000000006,
+      "surge_actual": 7.149999999999999,
       "surge_predicted": 25.171834385761997
     },
     {
@@ -3979,7 +3979,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 4.049999999999997,
+      "surge_actual": 4.050000000000004,
       "surge_predicted": 19.830879586248024
     },
     {
@@ -4011,7 +4011,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 15,
-      "surge_actual": 93.775,
+      "surge_actual": 93.77499999999998,
       "surge_predicted": 128.11719775642243
     },
     {
@@ -4019,7 +4019,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 53.42499999999998,
+      "surge_actual": 53.42500000000001,
       "surge_predicted": 60.51926313526444
     },
     {
@@ -4051,7 +4051,7 @@
       "venue_zone_id": 181,
       "event_type": "comedy",
       "mins_since_end": -30,
-      "surge_actual": 127.32500000000002,
+      "surge_actual": 127.32499999999999,
       "surge_predicted": 55.276041913280615
     },
     {
@@ -4059,7 +4059,7 @@
       "venue_zone_id": 181,
       "event_type": "comedy",
       "mins_since_end": -15,
-      "surge_actual": 136.32500000000002,
+      "surge_actual": 136.32500000000005,
       "surge_predicted": 57.844797425304115
     },
     {
@@ -4099,7 +4099,7 @@
       "venue_zone_id": 181,
       "event_type": "comedy",
       "mins_since_end": 60,
-      "surge_actual": 54.575000000000045,
+      "surge_actual": 54.57499999999999,
       "surge_predicted": 35.19978526503173
     },
     {
@@ -4131,7 +4131,7 @@
       "venue_zone_id": 181,
       "event_type": "boxing",
       "mins_since_end": 0,
-      "surge_actual": 44.650000000000034,
+      "surge_actual": 44.64999999999998,
       "surge_predicted": 72.69483928562829
     },
     {
@@ -4155,7 +4155,7 @@
       "venue_zone_id": 181,
       "event_type": "boxing",
       "mins_since_end": 45,
-      "surge_actual": 39.775000000000006,
+      "surge_actual": 39.77499999999998,
       "surge_predicted": 47.14542481455208
     },
     {
@@ -4187,7 +4187,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 90.725,
+      "surge_actual": 90.72500000000002,
       "surge_predicted": 76.18805254202414
     },
     {
@@ -4267,7 +4267,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 42.77499999999999,
+      "surge_actual": 42.77499999999998,
       "surge_predicted": 39.558916389802775
     },
     {
@@ -4275,7 +4275,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 46.5,
+      "surge_actual": 46.500000000000014,
       "surge_predicted": 30.234240574247202
     },
     {
@@ -4315,7 +4315,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 182.82500000000005,
+      "surge_actual": 182.825,
       "surge_predicted": 78.08867498889751
     },
     {
@@ -4331,7 +4331,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 62.55000000000001,
+      "surge_actual": 62.54999999999998,
       "surge_predicted": 51.66581023867169
     },
     {
@@ -4363,7 +4363,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 9.299999999999997,
+      "surge_actual": 9.300000000000004,
       "surge_predicted": 19.62660060634637
     },
     {
@@ -4379,7 +4379,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 78.29999999999998,
+      "surge_actual": 78.30000000000001,
       "surge_predicted": 70.14380885928124
     },
     {
@@ -4427,7 +4427,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 33.67500000000001,
+      "surge_actual": 33.67499999999998,
       "surge_predicted": 38.26044883816478
     },
     {
@@ -4443,7 +4443,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": -235.50000000000003,
+      "surge_actual": -235.5,
       "surge_predicted": 92.5998507689576
     },
     {
@@ -4491,7 +4491,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 128.77500000000003,
+      "surge_actual": 128.77499999999998,
       "surge_predicted": 20.400619851574127
     },
     {
@@ -4507,7 +4507,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 173.62500000000006,
+      "surge_actual": 173.625,
       "surge_predicted": 13.389695641145812
     },
     {
@@ -4515,7 +4515,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 76.55000000000001,
+      "surge_actual": 76.54999999999998,
       "surge_predicted": 22.417079541440348
     },
     {
@@ -4531,7 +4531,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 154.52499999999998,
+      "surge_actual": 154.52500000000003,
       "surge_predicted": -10.74626278779155
     },
     {
@@ -4571,7 +4571,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 67.45000000000002,
+      "surge_actual": 67.45000000000005,
       "surge_predicted": 35.79104065234389
     },
     {
@@ -4619,7 +4619,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 46.54999999999998,
+      "surge_actual": 46.55000000000004,
       "surge_predicted": 29.56535459364381
     },
     {
@@ -4635,7 +4635,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 102.85,
+      "surge_actual": 102.85000000000002,
       "surge_predicted": 67.03558611384663
     },
     {
@@ -4643,7 +4643,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 124.72500000000001,
+      "surge_actual": 124.72499999999997,
       "surge_predicted": 141.92532256295456
     },
     {
@@ -4667,7 +4667,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 23.275000000000006,
+      "surge_actual": 23.27499999999999,
       "surge_predicted": 54.095578862936534
     },
     {
@@ -4675,7 +4675,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 22.299999999999997,
+      "surge_actual": 22.299999999999983,
       "surge_predicted": 37.37129877792513
     },
     {
@@ -4683,7 +4683,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 35.22500000000001,
+      "surge_actual": 35.224999999999994,
       "surge_predicted": 31.528231451061977
     },
     {
@@ -4691,7 +4691,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 15.274999999999991,
+      "surge_actual": 15.274999999999977,
       "surge_predicted": 51.257596345031715
     },
     {
@@ -4707,7 +4707,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 188.15000000000003,
+      "surge_actual": 188.14999999999998,
       "surge_predicted": 52.52292337565626
     },
     {
@@ -4747,7 +4747,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 31.699999999999996,
+      "surge_actual": 31.700000000000003,
       "surge_predicted": -6.561603717465094
     },
     {
@@ -4755,7 +4755,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 18.17500000000004,
+      "surge_actual": 18.174999999999983,
       "surge_predicted": 77.42641741543564
     },
     {
@@ -4763,7 +4763,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": -22.224999999999994,
+      "surge_actual": -22.225000000000023,
       "surge_predicted": 93.89218163231085
     },
     {
@@ -4803,7 +4803,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 100.55000000000004,
+      "surge_actual": 100.55000000000001,
       "surge_predicted": 90.25930287589924
     },
     {
@@ -4811,7 +4811,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 60.07499999999999,
+      "surge_actual": 60.07500000000002,
       "surge_predicted": 66.25526649182441
     },
     {
@@ -4827,7 +4827,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 120.12499999999997,
+      "surge_actual": 120.12500000000006,
       "surge_predicted": 72.17628331700105
     },
     {
@@ -4899,7 +4899,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 107.62500000000003,
+      "surge_actual": 107.625,
       "surge_predicted": 53.53413829607195
     },
     {
@@ -4907,7 +4907,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 126.375,
+      "surge_actual": 126.37500000000006,
       "surge_predicted": 66.12335806263417
     },
     {
@@ -4923,7 +4923,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 67.42500000000001,
+      "surge_actual": 67.42499999999995,
       "surge_predicted": 46.147466555174226
     },
     {
@@ -4931,7 +4931,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 57.75,
+      "surge_actual": 57.74999999999997,
       "surge_predicted": 18.553036203430878
     },
     {
@@ -4947,7 +4947,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 92.9,
+      "surge_actual": 92.89999999999999,
       "surge_predicted": 47.97366994265558
     },
     {
@@ -4987,7 +4987,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 39.900000000000006,
+      "surge_actual": 39.90000000000002,
       "surge_predicted": 45.92392551240106
     },
     {
@@ -5019,7 +5019,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 100.875,
+      "surge_actual": 100.87499999999997,
       "surge_predicted": 46.89791653299781
     },
     {
@@ -5027,7 +5027,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 145.5,
+      "surge_actual": 145.49999999999994,
       "surge_predicted": 118.07404768772588
     },
     {
@@ -5075,7 +5075,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 35.30000000000001,
+      "surge_actual": 35.29999999999998,
       "surge_predicted": 5.6357465468325225
     },
     {
@@ -5139,7 +5139,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 59.775000000000006,
+      "surge_actual": 59.775000000000034,
       "surge_predicted": 34.84667271642937
     },
     {
@@ -5147,7 +5147,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 101.67500000000001,
+      "surge_actual": 101.67500000000004,
       "surge_predicted": 58.995245058848944
     },
     {
@@ -5155,7 +5155,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 148.82500000000002,
+      "surge_actual": 148.82499999999996,
       "surge_predicted": 127.1218657792293
     },
     {
@@ -5179,7 +5179,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 77.04999999999998,
+      "surge_actual": 77.04999999999995,
       "surge_predicted": 38.25103483186191
     },
     {
@@ -5187,7 +5187,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 51.599999999999994,
+      "surge_actual": 51.60000000000002,
       "surge_predicted": 22.351879254590536
     },
     {
@@ -5251,7 +5251,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 16.049999999999997,
+      "surge_actual": 16.05000000000001,
       "surge_predicted": 27.648095047231106
     },
     {
@@ -5275,7 +5275,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 134.1,
+      "surge_actual": 134.10000000000005,
       "surge_predicted": 122.00616724907567
     },
     {
@@ -5283,7 +5283,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 298.95,
+      "surge_actual": 298.95000000000005,
       "surge_predicted": 110.60604648412902
     },
     {
@@ -5339,7 +5339,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 79.55000000000001,
+      "surge_actual": 79.54999999999995,
       "surge_predicted": 36.48738669089484
     },
     {
@@ -5347,7 +5347,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 139.1,
+      "surge_actual": 139.09999999999997,
       "surge_predicted": 47.44139152351438
     },
     {
@@ -5395,7 +5395,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 68.57499999999999,
+      "surge_actual": 68.57500000000002,
       "surge_predicted": -5.592490970379712
     },
     {
@@ -5403,7 +5403,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 67.4,
+      "surge_actual": 67.40000000000002,
       "surge_predicted": 6.9893228666734055
     },
     {
@@ -5419,7 +5419,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": -1.3750000000000142,
+      "surge_actual": -1.375,
       "surge_predicted": 15.326468973500273
     },
     {
@@ -5427,7 +5427,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 12.75,
+      "surge_actual": 12.750000000000014,
       "surge_predicted": 2.840638607154492
     },
     {
@@ -5435,7 +5435,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 45,
-      "surge_actual": 14.500000000000014,
+      "surge_actual": 14.5,
       "surge_predicted": -4.936705317778697
     },
     {
@@ -5451,7 +5451,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 16.075000000000003,
+      "surge_actual": 16.07499999999999,
       "surge_predicted": -4.538221065381055
     },
     {
@@ -5491,7 +5491,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 118.62500000000001,
+      "surge_actual": 118.62499999999999,
       "surge_predicted": 30.809705438530916
     },
     {
@@ -5539,7 +5539,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 18.799999999999983,
+      "surge_actual": 18.80000000000004,
       "surge_predicted": 99.94755686865565
     },
     {
@@ -5563,7 +5563,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": -95.42499999999995,
+      "surge_actual": -95.42500000000001,
       "surge_predicted": 19.520535711777317
     },
     {
@@ -5595,7 +5595,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -15,
-      "surge_actual": 90.44999999999999,
+      "surge_actual": 90.45,
       "surge_predicted": 64.58001057190725
     },
     {
@@ -5651,7 +5651,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 13.974999999999966,
+      "surge_actual": 13.974999999999994,
       "surge_predicted": 33.72598032802564
     },
     {
@@ -5739,7 +5739,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 44.55000000000001,
+      "surge_actual": 44.54999999999998,
       "surge_predicted": 62.58851870837347
     },
     {
@@ -5763,7 +5763,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 4.075000000000003,
+      "surge_actual": 4.074999999999996,
       "surge_predicted": 26.394820478566533
     },
     {
@@ -5779,7 +5779,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 59.50000000000003,
+      "surge_actual": 59.5,
       "surge_predicted": 35.46292652468491
     },
     {
@@ -5811,7 +5811,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 83.52500000000003,
+      "surge_actual": 83.52499999999998,
       "surge_predicted": 56.87088736437042
     },
     {
@@ -5819,7 +5819,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 42.5,
+      "surge_actual": 42.49999999999997,
       "surge_predicted": 44.10632700839329
     },
     {
@@ -5827,7 +5827,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 89.32499999999999,
+      "surge_actual": 89.32500000000005,
       "surge_predicted": 33.154132086598125
     },
     {
@@ -5843,7 +5843,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 82.65000000000003,
+      "surge_actual": 82.65000000000009,
       "surge_predicted": 13.5002229972124
     },
     {
@@ -5851,7 +5851,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -15,
-      "surge_actual": 134.0,
+      "surge_actual": 133.99999999999994,
       "surge_predicted": 15.594638112063386
     },
     {
@@ -5867,7 +5867,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 15,
-      "surge_actual": 175.64999999999998,
+      "surge_actual": 175.65000000000003,
       "surge_predicted": 62.39457186413803
     },
     {
@@ -5875,7 +5875,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 115.10000000000002,
+      "surge_actual": 115.10000000000008,
       "surge_predicted": 25.910436671488014
     },
     {
@@ -5883,7 +5883,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 140.55,
+      "surge_actual": 140.54999999999998,
       "surge_predicted": 22.462693429161945
     },
     {
@@ -5891,7 +5891,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 142.30000000000004,
+      "surge_actual": 142.30000000000007,
       "surge_predicted": 6.867599706432422
     },
     {
@@ -5899,7 +5899,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 102.95000000000002,
+      "surge_actual": 102.95000000000005,
       "surge_predicted": 4.61659970249516
     },
     {
@@ -5923,7 +5923,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 0,
-      "surge_actual": 32.69999999999999,
+      "surge_actual": 32.700000000000045,
       "surge_predicted": 43.19037321920177
     },
     {
@@ -5931,7 +5931,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 54.25,
+      "surge_actual": 54.25000000000006,
       "surge_predicted": 48.245025130051
     },
     {
@@ -5963,7 +5963,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 40.79999999999998,
+      "surge_actual": 40.80000000000001,
       "surge_predicted": 18.556307700380092
     },
     {
@@ -5987,7 +5987,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 123.05000000000001,
+      "surge_actual": 123.05000000000004,
       "surge_predicted": 55.95504503150077
     },
     {
@@ -6019,7 +6019,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 60,
-      "surge_actual": 75.775,
+      "surge_actual": 75.77500000000003,
       "surge_predicted": 23.564003306563816
     },
     {
@@ -6027,7 +6027,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 75,
-      "surge_actual": 144.9,
+      "surge_actual": 144.90000000000003,
       "surge_predicted": 22.755199917249627
     },
     {
@@ -6059,7 +6059,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 227.125,
+      "surge_actual": 227.12500000000006,
       "surge_predicted": 108.65323460369585
     },
     {
@@ -6099,7 +6099,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 58.80000000000001,
+      "surge_actual": 58.80000000000004,
       "surge_predicted": 102.7682611306006
     },
     {
@@ -6123,7 +6123,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 15,
-      "surge_actual": 242.975,
+      "surge_actual": 242.97500000000005,
       "surge_predicted": 128.99692866650938
     },
     {
@@ -6147,7 +6147,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 66.425,
+      "surge_actual": 66.42500000000001,
       "surge_predicted": 103.11586283763401
     },
     {
@@ -6163,7 +6163,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": -30,
-      "surge_actual": 35.70000000000002,
+      "surge_actual": 35.69999999999996,
       "surge_predicted": 41.13790483859124
     },
     {
@@ -6267,7 +6267,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 45,
-      "surge_actual": 2.82499999999996,
+      "surge_actual": 2.8249999999999886,
       "surge_predicted": 5.48609447909067
     },
     {
@@ -6307,7 +6307,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 0,
-      "surge_actual": 97.94999999999999,
+      "surge_actual": 97.95000000000002,
       "surge_predicted": 71.72206239696605
     },
     {
@@ -6403,7 +6403,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 10.149999999999991,
+      "surge_actual": 10.150000000000006,
       "surge_predicted": 62.61591757423828
     },
     {
@@ -6419,7 +6419,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": -30,
-      "surge_actual": 103.9,
+      "surge_actual": 103.90000000000003,
       "surge_predicted": 53.742785082635805
     },
     {
@@ -6451,7 +6451,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 30,
-      "surge_actual": 48.85000000000001,
+      "surge_actual": 48.85000000000002,
       "surge_predicted": 29.69819278130769
     },
     {
@@ -6467,7 +6467,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 60,
-      "surge_actual": 21.050000000000004,
+      "surge_actual": 21.05000000000001,
       "surge_predicted": 8.575332320233041
     },
     {
@@ -6475,7 +6475,7 @@
       "venue_zone_id": 181,
       "event_type": "concert",
       "mins_since_end": 75,
-      "surge_actual": 8.175000000000004,
+      "surge_actual": 8.175000000000011,
       "surge_predicted": 4.232658737196918
     },
     {
@@ -6515,7 +6515,7 @@
       "venue_zone_id": 181,
       "event_type": "basketball",
       "mins_since_end": 30,
-      "surge_actual": 57.45000000000002,
+      "surge_actual": 57.44999999999999,
       "surge_predicted": 43.459319778616205
     },
     {

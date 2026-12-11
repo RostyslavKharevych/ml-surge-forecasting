@@ -147,8 +147,8 @@
   },
   "fare_metrics": {
     "baseline_rmse": 18.247587757073216,
-    "lgbm_rmse": 13.050896864900283,
-    "rmse_reduction_pct": 28.478782847111212
+    "lgbm_rmse": 13.050896860869521,
+    "rmse_reduction_pct": 28.4787828692005
   },
   "pay_target_mode": "log_ratio",
   "pay_lightgbm_parameters": {
@@ -210,20 +210,20 @@
     }
   },
   "pay_metrics": {
-    "baseline_rmse": 12.811487577292306,
+    "baseline_rmse": 12.811487577292304,
     "lgbm_rmse": 8.836388259647208,
-    "rmse_reduction_pct": 31.027617157360826
+    "rmse_reduction_pct": 31.02761715736081
   },
-  "dataset_sha256": "040b54c24cdad256ffdcb82013ef85d2558a09a38373516894c3098a9e4033f0",
+  "dataset_sha256": "a840493e1a91e70c60251a99e818a84fe899cba99befcb4da95e113d98fbd2c1",
   "versions": {
-    "numpy": "2.5.4",
+    "numpy": "2.5.5",
     "scipy": "1.18.1",
-    "pandas": "3.0.6",
-    "pyarrow": "26.0.0",
+    "pandas": "3.1.1",
+    "pyarrow": "26.0.1",
     "scikit-learn": "1.9.1",
     "lightgbm": "4.7.0",
     "joblib": "1.6.0",
     "matplotlib": "3.11.2",
-    "pytest": "9.1.1"
+    "pytest": "9.2.0"
   }
 }
