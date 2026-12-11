@@ -1,20 +1,107 @@
 # SurgeEgress: ML Surge Forecasting
 
-Forecasting post-event rideshare demand surges (Uber/Lyft HVFHV) in New York City around **Barclays Center** (core TLC Zone `181` at `0.8`, spillover `{189, 97}` at `0.8` and `{25, 106}` at `0.25`) and **Citi Field** (core TLC Zone `93` at `0.9`, spillover `{253}` at `0.9` and `{57}` at `0.25`) using NYC TLC trip records, event schedules, and Open-Meteo weather data.
+## Overview
 
----
+SurgeEgress predicts the increase in rideshare pickups after large events in New York City.
 
-## Project Overview
+Concerts and games end at a known time. Many people leave the venue at the same time. Uber and Lyft pickups near the venue then increase quickly. This project measures that increase and predicts it.
 
-When major concerts or sporting events conclude, surrounding streets experience sharp rideshare demand surges above normal urban traffic. SurgeEgress models the **Surge Delta** ($\Delta y_t$):
+The project examines two venues:
+
+* **Barclays Center**, Brooklyn (TLC zone `181`)
+* **Citi Field**, Queens (TLC zone `93`)
+
+The model predicts the **surge delta** for each 15-minute interval, from 30 minutes before the event ends to 90 minutes after:
 
 $$\Delta y_t = y_t - y_{\text{baseline}}(t)$$
 
-Where:
-* $y_t$ (`y_actual`) is the spatially weighted 15-minute pickup demand anchored on `request_datetime` (with `pickup_datetime` fallback).
-* $y_{\text{baseline}}(t)$ (`y_baseline`) is the clean-week counterfactual median for the same venue, day of week, and 15-minute slot across the 4 most recent non-event, non-holiday weeks (US federal + 2024–2025 NYC DOE school holidays).
+* $y_t$ is the pickup demand near the venue in that interval.
+* $y_{\text{baseline}}(t)$ is the usual demand at the same time on a weekday with no event. It is the median of the 4 most recent weeks without an event or a holiday.
 
----
+The data sources are NYC TLC high-volume trip records (2024–2025), event schedules, and Open-Meteo weather. The dataset has 493 events. LightGBM is the primary model. Ridge, XGBoost, and a median baseline are comparison models. A FastAPI backend serves the predictions. A Next.js dashboard shows them to riders and drivers.
+
+## Demo
+
+[![SurgeEgress demo](https://img.youtube.com/vi/D6NK2OC2yLM/maxresdefault.jpg)](https://youtu.be/D6NK2OC2yLM)
+
+## Tech Stack
+
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![pandas](https://img.shields.io/badge/pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
+![LightGBM](https://img.shields.io/badge/LightGBM-02569B?style=for-the-badge)
+![XGBoost](https://img.shields.io/badge/XGBoost-189FDD?style=for-the-badge)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)
+![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
+
+## Getting Started
+
+You need Python 3 and Node.js 20.9 or later.
+
+### 1. Install the Python packages
+
+**Windows (PowerShell):**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 2. Start the API
+
+The trained model and serving tables are in `data/artifacts/`. You do not need to run the pipeline first.
+
+```bash
+uvicorn src.api:app --reload
+```
+
+The API docs are at `http://127.0.0.1:8000/docs`.
+
+### 3. Start the dashboard
+
+Open a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000`.
+
+### 4. Run the tests
+
+```bash
+python -m pytest -q
+```
+
+### Optional: rebuild everything
+
+This command downloads the raw data, trains the models, and writes new artifacts. It takes a long time.
+
+```bash
+python -m scripts.run_pipeline
+```
+
+To rebuild from local data only (no downloads):
+
+```bash
+python -m scripts.run_pipeline --skip-tlc --skip-scrape
+```
+
+For more detail, read [modeling-preparation.md](docs/modeling-preparation.md), [backend-guide.md](docs/backend-guide.md), and [CONTRACTS.md](CONTRACTS.md).
 
 ## Repository Structure
 
@@ -65,97 +152,18 @@ ml-surge-forecasting/
     ├── merge-pipeline-summary.md # Event-ridership merge decisions
     ├── modeling-preparation.md   # Modeling results, reproduction & backend handoff
     ├── backend-preparation.md    # Backend API decisions & rationale
-    └── backend-guide.md          # How the API works, how to run it, frontend handoff
+    ├── backend-guide.md          # How the API works, how to run it, frontend handoff
+    ├── historical-map.md         # Historical surge map build
+    └── showcase-examples.md      # Dashboard showcase events
 ```
 
----
+## Team
 
-## Quickstart
+* [Jacky Ye](https://github.com/JackyYe23)
+* [Rostyslav Kharevych](https://github.com/RostyslavKharevych)
+* [Rajit Ahmed](https://github.com/rajitahmed)
+* [Thiri Myat Noe](https://github.com/thirimyatnoe-dev)
 
-### 1. Environment Setup (One-Time)
+## License
 
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-**macOS / Linux:**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-### 2. Run the Full Pipeline
-
-One command rebuilds everything: ingestion (2024–2025 TLC trips with `--delete-raw`, weather, Citi Field, Barclays, ESPN/tour box scores) → cleaning → features → `data/processed/model_dataset.parquet` → model training → held-out evaluation → Contract 2 export → serving artifacts → `frontend/public/maps/history.json`:
-```bash
-python -m scripts.run_pipeline
-```
-
-Rebuild from local data only (no downloads or scraping):
-```bash
-python -m scripts.run_pipeline --skip-tlc --skip-scrape
-```
-
-Each stage is a plain module (`python -m src.models.train`, etc.); `scripts/run_pipeline.py` lists them in order; see [modeling-preparation.md](docs/modeling-preparation.md) and [historical-map.md](docs/historical-map.md) for per-stage details.
-
-### 3. Contract 1 Dataset Output
-
-`src.features.dataset` produces both `data/processed/event_dataset.parquet` and the Contract 1 modeling handoff table `data/processed/model_dataset.parquet`:
-- **Coverage:** **493 events** (**3,944 rows**, 8 buckets per event from `-30` to `+75` min relative to `event_end`) across **Barclays Center** (`venue_zone_id = 181`: 324 events / 2,592 rows) and **Citi Field** (`venue_zone_id = 93`: 169 events / 1,352 rows).
-- **Validation Split:** Grouped chronologically by `event_start` (**~65% Train / 15% Validation / 20% Test** — 320 train / 74 val / 99 test events), keeping each event curve together. Forecast-time input limitations are documented in the modeling guide below.
-- See [CONTRACTS.md](CONTRACTS.md) for exact column types and downstream interfaces.
-
-### 4. Run Tests
-
-```bash
-python -m unittest discover -s tests -v
-# or
-python -m pytest -q
-```
-
-### 5. Modeling and inference
-
-See [modeling-preparation.md](docs/modeling-preparation.md) for reproducible
-training, frozen evaluation/export commands, the macOS OpenMP workaround, and
-backend inference inputs. **LightGBM is the primary advance-curve model**, with
-Ridge and XGBoost comparisons against the control-median baseline. Evaluation
-includes peak magnitude/timing, a separate rolling one-step persistence benchmark,
-chronological cross-venue transfer experiments, and model diagnostics.
-Contract 2 artifacts live in `data/artifacts/` and contain test-only predictions
-for July–December 2025. The eight 15-minute buckets are labelled by start time
-(−30 … +75), so together they cover the PRD's [end − 30, end + 90] window.
-
-### 6. Run the API
-
-```bash
-uvicorn src.api:app --reload
-```
-
-Serves the Contract 3 endpoints from `data/artifacts/` (interactive docs at `http://127.0.0.1:8000/docs`). See [backend-guide.md](docs/backend-guide.md) for how it works and the frontend handoff.
-
-### 7. Run the Dashboard
-
-The Next.js frontend is in `frontend/`. Start the FastAPI backend first, then run:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Set `SURGE_API_URL` in Vercel to the deployed FastAPI base URL. See `frontend/README.md` for deployment configuration.
-
----
-
-## Roadmap (Steps 2–4, per [CONTRACTS.md](CONTRACTS.md))
-
-1. **Step 1 (Complete):** Dual-venue ingestion, cleaning, clean-week baseline, and `data/processed/model_dataset.parquet`.
-2. **Step 2 (Modeling implemented):** Control-median, Ridge, LightGBM (primary), and XGBoost comparisons; frozen test/peak evaluation, rolling persistence, cross-venue transfer, diagnostics, Contract 2 exports, and reusable inference. See the modeling guide above for results and remaining interface limitations.
-3. **Step 3 (API — `src/api.py`):** Serve FastAPI endpoints `GET /events`, `GET /demands/{event_id}`, and `POST /simulate` (Contract 3).
-4. **Step 4 (Demo — `frontend/`):** Next.js dashboard deployed on Vercel and backed by Contract 3.
+This project uses the [MIT License](LICENSE).
