@@ -84,6 +84,24 @@ class BaselineTests(unittest.TestCase):
         self.assertTrue(pd.isna(at(out, "2024-01-17 19:00", "baseline")))
         self.assertEqual(at(out, "2024-01-24 19:00", "baseline"), 10)
 
+    def test_fare_and_pay_clean_week_baselines(self):
+        grid = demand()
+        grid["mean_base_fare"] = 20.0
+        grid["mean_driver_pay"] = 16.0
+        # Event week 03-19 has high fare/pay; should be excluded from clean-week median
+        events = pd.DataFrame([event("2024-03-19 18:00", "2024-03-19 21:00")])
+        mask_event = grid.timestamp_15m == pd.Timestamp("2024-03-19 19:00")
+        grid.loc[mask_event, "mean_base_fare"] = 99.0
+        grid.loc[mask_event, "mean_driver_pay"] = 88.0
+        mask_target = grid.timestamp_15m == pd.Timestamp(self.TARGET)
+        grid.loc[mask_target, "mean_base_fare"] = 35.0
+        grid.loc[mask_target, "mean_driver_pay"] = 28.0
+        out = add_baseline(grid, events)
+        self.assertEqual(at(out, self.TARGET, "fare_baseline"), 20.0)
+        self.assertEqual(at(out, self.TARGET, "fare_delta"), 15.0)
+        self.assertEqual(at(out, self.TARGET, "pay_baseline"), 16.0)
+        self.assertEqual(at(out, self.TARGET, "pay_delta"), 12.0)
+
 
 class DropEventsTests(unittest.TestCase):
     def test_events_with_any_prediction_bucket_lacking_baseline_are_dropped(self):

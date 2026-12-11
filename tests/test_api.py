@@ -8,8 +8,14 @@ from src.models.serving_artifacts import EVENT_COLUMNS
 from src.models.simulate import EVENT_TYPES, RAINY_MM
 
 EVENT_KEYS = set(EVENT_COLUMNS)
-BUCKET_KEYS = {"mins_since_end", "time_bin", "baseline", "actual", "predicted", "surge_actual", "surge_predicted"}
-SIMULATE_BUCKET_KEYS = {"mins_since_end", "time_bin", "baseline", "predicted", "surge_predicted"}
+BUCKET_KEYS = {
+    "mins_since_end", "time_bin", "baseline", "actual", "predicted", "surge_actual", "surge_predicted",
+    "fare_baseline", "fare_actual", "fare_predicted", "pay_baseline", "pay_actual", "pay_predicted",
+}
+SIMULATE_BUCKET_KEYS = {
+    "mins_since_end", "time_bin", "baseline", "predicted", "surge_predicted",
+    "fare_baseline", "fare_predicted", "pay_baseline", "pay_predicted",
+}
 SCENARIO = {"venue_zone_id": 181, "event_type": "basketball", "estimated_event_end": "2025-03-01T22:05:00"}
 
 client = TestClient(app)

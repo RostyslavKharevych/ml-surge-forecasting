@@ -4,7 +4,8 @@ import numpy as np
 import pandas as pd
 
 from src.models.evaluate import peak_errors, summarize_peaks
-from src.models.holdout import LGBM_PARAMS, RIDGE_PARAMS, evaluate_holdout
+from src.models.holdout import RIDGE_PARAMS, evaluate_holdout
+from src.models.train import LGBM_SEARCH
 from tests.test_modeling_features import curve
 
 
@@ -24,11 +25,11 @@ class HoldoutTests(unittest.TestCase):
 
     def test_frozen_parameters_and_test_inputs_cannot_change_fitted_models(self):
         self.assertEqual(RIDGE_PARAMS["alpha"], 100)
-        self.assertEqual({k: LGBM_PARAMS[k] for k in ["num_leaves", "min_child_samples", "n_estimators"]},
-                         dict(num_leaves=7, min_child_samples=64, n_estimators=250))
         data = pd.concat([curve(day, attendance=100 + i).assign(surge_delta=float(i - 10))
                           for i, day in enumerate(pd.date_range("2024-01-01", periods=20))], ignore_index=True)
         before = evaluate_holdout(data)
+        selected_subset = {k: before["lgbm_params"][k] for k in ["num_leaves", "min_child_samples", "n_estimators", "reg_lambda"]}
+        self.assertIn(selected_subset, LGBM_SEARCH)
         changed = data.copy()
         # Last four events are test; altering their targets must not alter any fitted predictions.
         changed.loc[changed.index >= 16 * 8, "surge_delta"] = 100000

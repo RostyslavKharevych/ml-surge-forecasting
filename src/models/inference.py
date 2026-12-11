@@ -18,7 +18,11 @@ def load_bundle(path=Path("data/artifacts/model.joblib")):
 
 
 def validate_bundle(bundle):
-    names = bundle["preprocessor"].get_feature_names_out().tolist()
+    prep = bundle["preprocessor"]
+    if hasattr(prep, "named_steps") and "encode" in prep.named_steps:
+        names = prep.named_steps["encode"].get_feature_names_out().tolist()
+    else:
+        names = prep.get_feature_names_out().tolist()
     if names != bundle["feature_names"]:
         raise ValueError("Artifact feature_names differ from fitted preprocessing order")
     if bundle["model"].n_features_in_ != len(names):
@@ -28,8 +32,12 @@ def validate_bundle(bundle):
 def predict_rows(bundle, rows):
     """Transform with serialized training statistics and predict without clipping."""
     validate_bundle(bundle)
-    X = bundle["preprocessor"].transform(predictor_frame(rows))
-    return bundle["model"].predict(X)
+    inputs = predictor_frame(rows)
+    model = bundle["model"]
+    if getattr(model, "expects_dataframe", False):
+        return model.predict(inputs)
+    X = bundle["preprocessor"].transform(inputs)
+    return model.predict(X)
 
 
 def predict_event_curve(bundle, *, venue_zone_id, event_type, estimated_event_end,
@@ -60,7 +68,8 @@ def predict_event_curve(bundle, *, venue_zone_id, event_type, estimated_event_en
         raise ValueError("Weather must cover exactly the eight supported bucket timestamps")
     rows = rows.merge(weather, on="time_bin", validate="1:1", how="left")
     output = rows[["time_bin", "mins_since_end"]].copy()
-    output["surge_delta_pred"] = predict_rows(bundle, rows)
+    raw_pred = predict_rows(bundle, rows)
+    target_mode = bundle.get("target_mode", "additive")
     if baseline is not None:
         base = baseline[["time_bin", "y_baseline"]].copy()
         base["time_bin"] = pd.to_datetime(base.time_bin)
@@ -69,5 +78,12 @@ def predict_event_curve(bundle, *, venue_zone_id, event_type, estimated_event_en
         output = output.merge(base, on="time_bin", validate="1:1", how="left")
         if not np.isfinite(output.y_baseline.to_numpy(dtype=float)).all():
             raise ValueError("Baseline must be finite")
-        output["y_total_pred"] = output.y_baseline + output.surge_delta_pred
+        if target_mode == "log_ratio":
+            output["y_total_pred"] = output.y_baseline * np.exp(raw_pred)
+            output["surge_delta_pred"] = output.y_total_pred - output.y_baseline
+        else:
+            output["surge_delta_pred"] = raw_pred
+            output["y_total_pred"] = output.y_baseline + output.surge_delta_pred
+    else:
+        output["surge_delta_pred"] = raw_pred
     return output

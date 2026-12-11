@@ -45,15 +45,20 @@ def event_rows(event_dataset, event_ids):
 
 
 def typical_baseline(demand, events):
-    """Median Weighted Demand per venue × weekday × 15-min clock slot over clean slots
-    (not an Affected Slot, not a holiday)."""
+    """Median Weighted Demand (and fare/pay when present) per venue × weekday × 15-min clock slot
+    over clean slots (not an Affected Slot, not a holiday)."""
     clean = demand[~affected_slots(demand, events) & ~is_holiday(demand.timestamp_15m)]
     ts = clean.timestamp_15m
+    agg_spec = {"y_baseline": ("weighted_demand", "median")}
+    if "mean_base_fare" in clean.columns:
+        agg_spec["fare_baseline"] = ("mean_base_fare", "median")
+    if "mean_driver_pay" in clean.columns:
+        agg_spec["pay_baseline"] = ("mean_driver_pay", "median")
     table = (clean.groupby([clean.venue.map(VENUE_ZONE_IDS).rename("venue_zone_id"), ts.dt.day_of_week.rename("day_of_week"),
                             ts.dt.strftime("%H:%M").rename("slot")])
-             .weighted_demand.median().rename("y_baseline").reset_index())
+             .agg(**agg_spec).reset_index())
     expected = len(VENUE_ZONE_IDS) * 7 * 96
-    if len(table) != expected or table.y_baseline.isna().any():
+    if len(table) != expected or table[list(agg_spec)].isna().any().any():
         raise ValueError(f"typical baseline needs {expected} complete slots, got {len(table)}")
     return table
 
@@ -118,7 +123,10 @@ def evaluation_summary(
         "lightgbm": _model_entry("LightGBM Regressor", lgbm_metrics, is_primary=True),
     }
 
-    shap_values = np.asarray(shap.TreeExplainer(bundle["model"]).shap_values(X_test), dtype=float)
+    if hasattr(bundle["model"], "shap_values"):
+        shap_values = np.asarray(bundle["model"].shap_values(predictor_frame(test)), dtype=float)
+    else:
+        shap_values = np.asarray(shap.TreeExplainer(bundle["model"]).shap_values(X_test), dtype=float)
     mean_abs_shap = np.abs(shap_values).mean(axis=0)
     shap_df = (
         pd.DataFrame({"feature": bundle["feature_names"], "mean_abs_shap": mean_abs_shap})

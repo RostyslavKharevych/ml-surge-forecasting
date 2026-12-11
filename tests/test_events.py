@@ -93,6 +93,26 @@ class OverrideTests(unittest.TestCase):
             apply_overrides(from_barclays_scrape(scraped()),
                             pd.DataFrame([override(event_end="2024-03-22 22:05")]))
 
+    def test_mariah_carey_dec_17_override_matches_and_sets_2230(self):
+        from src.processing.events import OVERRIDES_PATH
+        overrides = pd.read_csv(OVERRIDES_PATH, dtype=str, keep_default_na=False)
+        mariah_override = overrides[(overrides.venue == "barclays") & (overrides.event_date == "2024-12-17")]
+        events = apply_overrides(
+            from_barclays_scrape(scraped(
+                event_name="Mariah Carey",
+                event_date="2024-12-17",
+                scheduled_start_time="19:30:00",
+                category_type="concert",
+            )),
+            mariah_override,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events.iloc[0].event_id, "BARCLAYS_20241217_1930")
+        self.assertEqual(events.iloc[0].event_end, pd.Timestamp("2024-12-17 22:30"))
+        self.assertTrue(bool(events.iloc[0].end_time_basis))
+        self.assertEqual(events.iloc[0].attendance, 17732)
+        self.assertEqual(events.iloc[0].attendance_basis, "reported")
+
 
 def runtime(**fields):
     row = dict(venue="barclays", event_name="Disney On Ice", year="2024", runtime_minutes="105",

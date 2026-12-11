@@ -18,6 +18,8 @@ INPUT_FEATURES = ["venue_zone_id", "event_type", "time_bin", "mins_since_end",
                   "attendance_est", "precipitation_mm", "temp_f"]
 CATEGORICAL_FEATURES = ["venue_zone_id", "event_type"]
 NUMERIC_FEATURES = ["mins_since_end", "attendance_est", "attendance_missing",
+                    "is_post_end", "egress_gaussian", "attendance_x_egress",
+                    "is_citi_field", "citi_x_egress", "citi_x_attendance_egress",
                     "precipitation_mm", "temp_f", "is_raining", "sin_time_of_day",
                     "cos_time_of_day", "day_of_week", "is_weekend", "is_holiday", "month"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
@@ -88,6 +90,7 @@ class CurveFeatures(TransformerMixin, BaseEstimator):
         data["attendance_est"] = attendance
         self.group_medians_ = data.groupby(CATEGORICAL_FEATURES).attendance_est.median()
         self.venue_medians_ = data.groupby("venue_zone_id").attendance_est.median()
+        self.feature_names_out_ = np.asarray(FEATURES, dtype=object)
         return self
 
     def transform(self, X):
@@ -99,9 +102,16 @@ class CurveFeatures(TransformerMixin, BaseEstimator):
         result["attendance_missing"] = attendance.isna().astype(int)
         groups = pd.MultiIndex.from_frame(data[CATEGORICAL_FEATURES])
         group_fill = pd.Series(self.group_medians_.reindex(groups).to_numpy(), index=data.index)
-        result["attendance_est"] = (attendance.fillna(group_fill)
-                                    .fillna(data.venue_zone_id.map(self.venue_medians_))
-                                    .fillna(self.global_median_))
+        imputed_attendance = (attendance.fillna(group_fill)
+                              .fillna(data.venue_zone_id.map(self.venue_medians_))
+                              .fillna(self.global_median_))
+        result["attendance_est"] = imputed_attendance
+        result["is_post_end"] = (data["mins_since_end"] >= 0).astype(float)
+        result["egress_gaussian"] = np.exp(-0.5 * ((data["mins_since_end"] - 22.5) / 22.5) ** 2)
+        result["attendance_x_egress"] = imputed_attendance * result["egress_gaussian"]
+        result["is_citi_field"] = (data["venue_zone_id"] == 93).astype(float)
+        result["citi_x_egress"] = result["is_citi_field"] * result["egress_gaussian"]
+        result["citi_x_attendance_egress"] = result["is_citi_field"] * imputed_attendance * result["egress_gaussian"]
         result["precipitation_mm"] = data.precipitation_mm
         result["temp_f"] = data.temp_f
         result["is_raining"] = (data.precipitation_mm > 0.1).astype(int)
@@ -123,7 +133,7 @@ class CurveFeatures(TransformerMixin, BaseEstimator):
         return result
 
     def get_feature_names_out(self, input_features=None):
-        return np.asarray(FEATURES, dtype=object)
+        return getattr(self, "feature_names_out_", np.asarray(FEATURES, dtype=object))
 
 
 def make_preprocessor():

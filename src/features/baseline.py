@@ -48,25 +48,41 @@ def _venue_baseline(weighted, clean):
     return pd.DataFrame(baseline, index=weighted.index, columns=weighted.columns)
 
 
+BASELINE_SPECS = (
+    ("weighted_demand", "baseline", "surge_delta"),
+    ("mean_base_fare", "fare_baseline", "fare_delta"),
+    ("mean_driver_pay", "pay_baseline", "pay_delta"),
+)
+
+
 def add_baseline(demand, events):
-    """Demand with `baseline` and `surge_delta` (Weighted Demand − Baseline) per bucket.
-    Expects a contiguous 15-min grid per venue, as consolidate_demand_matrices builds."""
+    """Demand with `baseline`/`surge_delta` (and `fare_baseline`/`fare_delta`, `pay_baseline`/`pay_delta`
+    when pricing columns are present) per bucket. Expects a contiguous 15-min grid per venue."""
     demand = demand.copy()
+    specs = [(src, base, delta) for src, base, delta in BASELINE_SPECS if src in demand.columns]
     clean = ~affected_slots(demand, events) & ~is_holiday(demand.timestamp_15m)
     frame = demand.assign(clean=clean, day=demand.timestamp_15m.dt.normalize(),
                           slot=demand.timestamp_15m - demand.timestamp_15m.dt.normalize())
+    value_cols = [src for src, _, _ in specs] + ["clean"]
     parts = []
     for venue, group in frame.groupby("venue"):
-        tables = group.pivot(index="day", columns="slot", values=["weighted_demand", "clean"])
+        tables = group.pivot(index="day", columns="slot", values=value_cols)
         days = pd.date_range(tables.index.min(), tables.index.max(), freq="D")  # keep 7 rows = 1 week
         tables = tables.reindex(days)
-        baseline = _venue_baseline(tables["weighted_demand"].astype(float),
-                                   tables["clean"].fillna(False).astype(bool))
-        parts.append(baseline.rename_axis("day").stack().rename("baseline").reset_index()
-                     .assign(venue=venue, timestamp_15m=lambda b: b.day + b.slot)
-                     [["venue", "timestamp_15m", "baseline"]])
-    demand = demand.merge(pd.concat(parts), on=["venue", "timestamp_15m"], how="left")
-    demand["surge_delta"] = demand.weighted_demand - demand.baseline
+        clean_mask = tables["clean"].fillna(False).astype(bool)
+        venue_part = None
+        for src, base, _ in specs:
+            b_series = (_venue_baseline(tables[src].astype(float), clean_mask)
+                        .rename_axis("day").stack().rename(base))
+            venue_part = b_series.to_frame() if venue_part is None else venue_part.join(b_series, how="outer")
+        venue_part = venue_part.reset_index().assign(
+            venue=venue,
+            timestamp_15m=lambda b: b.day + b.slot,
+        )[["venue", "timestamp_15m", *[base for _, base, _ in specs]]]
+        parts.append(venue_part)
+    demand = demand.merge(pd.concat(parts, ignore_index=True), on=["venue", "timestamp_15m"], how="left")
+    for src, base, delta in specs:
+        demand[delta] = demand[src] - demand[base]
     return demand
 
 
