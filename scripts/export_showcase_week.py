@@ -39,12 +39,14 @@ DEFAULT_OUTPUT = PROJECT_ROOT / "frontend" / "public" / "data" / "showcase_week.
 
 SHOWCASE_SPECS = [
     {
-        "key": "mariah_carey_20241217",
-        "event_id": "BARCLAYS_20241217_1930",
+        "key": "barclays_concert_20250927",
+        "event_id": "BARCLAYS_20250927_1900",
         "venue_zone_id": 181,
-        "date": "2024-12-17",
-        "label": "Barclays · Mariah Carey (Dec 17)",
-        "is_holdout_2025": False,
+        "date": "2025-09-27",
+        "label": "Barclays · NBA YoungBoy (Sep 27)",
+        "title": "NBA YoungBoy",
+        "source_url": "https://www.barclayscenter.com/events/detail/nba-youngboy-2025",
+        "is_holdout_2025": True,
     },
     {
         "key": "zach_bryan_20241218",
@@ -55,11 +57,11 @@ SHOWCASE_SPECS = [
         "is_holdout_2025": False,
     },
     {
-        "key": "mets_game_20250826",
-        "event_id": "CITI_FIELD_20250826_1910",
+        "key": "mets_game_20250916",
+        "event_id": "CITI_FIELD_20250916_1910",
         "venue_zone_id": 93,
-        "date": "2025-08-26",
-        "label": "Citi Field · Mets Game (Aug 26)",
+        "date": "2025-09-16",
+        "label": "Citi Field · Mets Game (Sep 16)",
         "is_holdout_2025": True,
     },
 ]
@@ -164,7 +166,18 @@ def load_events_catalog() -> pd.DataFrame:
     event_dataset_path = PROCESSED_DATA_DIR / "event_dataset.parquet"
     model_dataset_path = PROCESSED_DATA_DIR / "model_dataset.parquet"
     if not model_dataset_path.exists():
-        raise FileNotFoundError(f"Missing {model_dataset_path}; run the feature dataset stage first.")
+        # Held-out examples can be rebuilt from serving artifacts without retraining.
+        catalog = pd.read_parquet(ARTIFACTS_DIR / "events_2025.parquet").rename(
+            columns={"attendance": "attendance_est"}
+        )
+        barclays_titles = _load_barclays_slug_titles()
+        citi_concerts = _load_citi_concert_titles()
+        catalog["title"] = [
+            _pick_event_title(int(row.venue_zone_id), str(row.event_type), row.event_start,
+                              barclays_titles, citi_concerts)
+            for row in catalog.itertuples(index=False)
+        ]
+        return catalog
 
     md = pd.read_parquet(model_dataset_path)
     md["time_bin"] = pd.to_datetime(md["time_bin"])
@@ -429,7 +442,7 @@ def build_single_day_showcase(
         "date": day_str,
         "event": {
             "event_id": event_id,
-            "title": str(ev.title),
+            "title": str(spec.get("title", ev.title)),
             "event_type": str(ev.event_type),
             "event_start": pd.Timestamp(ev.event_start).isoformat(),
             "event_end": pd.Timestamp(ev.event_end).isoformat(),
@@ -452,9 +465,10 @@ def build_single_day_showcase(
     }
 
 
-def export_showcase(output_path: Path = DEFAULT_OUTPUT) -> Path:
+def export_showcase(output_path: Path = DEFAULT_OUTPUT, event_ids: list[str] | None = None) -> Path:
     events = load_events_catalog()
-    model_dataset = pd.read_parquet(PROCESSED_DATA_DIR / "model_dataset.parquet")
+    dataset_path = PROCESSED_DATA_DIR / "model_dataset.parquet"
+    model_dataset = pd.read_parquet(dataset_path) if dataset_path.exists() else pd.DataFrame(columns=["event_id", "time_bin"])
     model_dataset["time_bin"] = pd.to_datetime(model_dataset["time_bin"])
     predictions_2025 = pd.read_parquet(ARTIFACTS_DIR / "predictions_2025.parquet")
     bundle = load_bundle(ARTIFACTS_DIR / "model.joblib")
@@ -463,10 +477,22 @@ def export_showcase(output_path: Path = DEFAULT_OUTPUT) -> Path:
     fare_bundle = load_bundle(fare_path) if fare_path.exists() else None
     pay_bundle = load_bundle(pay_path) if pay_path.exists() else None
 
-    showcases = [
-        build_single_day_showcase(spec, events, model_dataset, predictions_2025, bundle, fare_bundle, pay_bundle)
-        for spec in SHOWCASE_SPECS
-    ]
+    selected = set(event_ids) if event_ids else {spec["event_id"] for spec in SHOWCASE_SPECS}
+    unknown = selected - {spec["event_id"] for spec in SHOWCASE_SPECS}
+    if unknown:
+        raise ValueError(f"Unknown showcase events: {sorted(unknown)}")
+    cached = {}
+    if event_ids and output_path.exists():
+        cached = {sc["event"]["event_id"]: sc for sc in json.loads(output_path.read_text())["showcases"]}
+    showcases = []
+    for spec in SHOWCASE_SPECS:
+        if spec["event_id"] in selected:
+            showcases.append(build_single_day_showcase(
+                spec, events, model_dataset, predictions_2025, bundle, fare_bundle, pay_bundle))
+        elif spec["event_id"] in cached:
+            showcases.append(cached[spec["event_id"]])
+        else:
+            raise ValueError(f"No cached example for {spec['event_id']}; rebuild it explicitly")
     payload = {
         "default_key": SHOWCASE_SPECS[0]["key"],
         "showcases": showcases,
@@ -480,8 +506,9 @@ def export_showcase(output_path: Path = DEFAULT_OUTPUT) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
+    parser.add_argument("--event-id", action="append", help="Rebuild only these configured events; preserve other cached examples")
     args = parser.parse_args()
-    out = export_showcase(args.output)
+    out = export_showcase(args.output, args.event_id)
     data = json.loads(out.read_text(encoding="utf-8"))
     for sc in data["showcases"]:
         ev = sc["event"]
