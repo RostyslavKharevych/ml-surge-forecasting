@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatClock, formatDate, VenueZoneId } from "@/lib/contracts";
 
 type Persona = "driver" | "rider";
@@ -222,25 +222,34 @@ export default function LandingOverview({
     };
   }, [series, ev]);
 
-  // 1:1 cursor-locked pointer conversion using SVG CTM inverse
-  const handleSvgMouseMove = (e: MouseEvent<SVGSVGElement>) => {
+  // 1:1 cursor/touch-locked pointer conversion using SVG CTM inverse
+  const updateHoverFromClient = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg || !series.length) return;
     const ctm = svg.getScreenCTM();
     let svgX: number;
     if (ctm) {
       const pt = svg.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
+      pt.x = clientX;
+      pt.y = clientY;
       svgX = pt.matrixTransform(ctm.inverse()).x;
     } else {
       const rect = svg.getBoundingClientRect();
       if (rect.width <= 0) return;
-      svgX = ((e.clientX - rect.left) / rect.width) * W;
+      svgX = ((clientX - rect.left) / rect.width) * W;
     }
     const clamped = Math.max(padL, Math.min(W - padR, svgX));
     const idx = Math.round(((clamped - padL) / plotW) * (series.length - 1));
     setHoverIndex(Math.max(0, Math.min(series.length - 1, idx)));
+  };
+
+  const handleSvgPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") return;
+    updateHoverFromClient(e.clientX, e.clientY);
+  };
+
+  const handleSvgPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    updateHoverFromClient(e.clientX, e.clientY);
   };
 
   const activePoint = hoverIndex !== null ? series[hoverIndex] ?? null : null;
@@ -378,8 +387,11 @@ export default function LandingOverview({
                 viewBox={`0 0 ${W} ${H}`}
                 role="img"
                 aria-label={`${activeShowcase.venue_name} ${ev.title} 24-hour demand chart`}
-                onMouseMove={handleSvgMouseMove}
-                onMouseLeave={() => setHoverIndex(null)}
+                onPointerMove={handleSvgPointerMove}
+                onPointerDown={handleSvgPointerDown}
+                onPointerLeave={(e) => {
+                  if (e.pointerType !== "touch") setHoverIndex(null);
+                }}
               >
                 <defs>
                   <linearGradient id="ovObsFill" x1="0" x2="0" y1="0" y2="1">

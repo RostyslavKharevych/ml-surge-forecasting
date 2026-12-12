@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MetricsPanel from "./metrics-panel";
 import HistoryMap from "./history-map";
 import RiderView from "./rider-view";
 import DriverView from "./driver-view";
 import EgressZoneMap from "./egress-zone-map";
+import SiteFooter from "./site-footer";
 import {
   computeEmpiricalZoneProfile,
   formatCurrency,
@@ -672,12 +674,31 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("view");
+    if (
+      param === "rider" ||
+      param === "driver" ||
+      param === "simulate" ||
+      param === "events" ||
+      param === "metrics"
+    ) {
+      setView(param);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!drawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawerOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [drawerOpen]);
 
   function handleViewChange(nextView: View) {
@@ -701,6 +722,9 @@ export default function DashboardPage() {
       <div className="topbar-right">
         <span className="topbar-date">NYC · 2025 HOLDOUT</span>
         <div className="avatar">SE</div>
+        <Link href="/team" className="topbar-team-pill">
+          Team
+        </Link>
         <button
           type="button"
           className="drawer-toggle"
@@ -759,6 +783,14 @@ export default function DashboardPage() {
               <div><strong>Model Performance &amp; SHAP</strong><small>LightGBM vs. baselines &amp; feature attribution</small></div>
             </button>
           </div>
+
+          <div className="drawer-section">
+            <span className="drawer-label">PROJECT &amp; CREDITS</span>
+            <Link href="/team" className="drawer-item" onClick={() => setDrawerOpen(false)}>
+              <span className="tab-index">06</span>
+              <div><strong>Meet the Team</strong><small>The four builders behind SurgeEgress</small></div>
+            </Link>
+          </div>
         </aside>
       </div>
     )}
@@ -799,7 +831,7 @@ export default function DashboardPage() {
           <section className="event-detail-panel"><EventDetail event={selectedEvent} buckets={buckets} loading={curveLoading} error={curveError}/><div className="detail-foot"><span><i className="foot-status"/>ACTUALS FROM HELD-OUT TEST SET</span><span>PREDICTIONS PRECOMPUTED · NO LIVE INFERENCE</span></div></section>
         </section>
       </> : <section className="sim-section"><SimulationForm options={options} preset={simPreset} result={simulation} simulatedVenueId={simulatedVenueId} resultError={simulationError} busy={simulationLoading} onSubmit={submitSimulation} onReset={resetScenarioLab}/><div className="sim-footnote">SIMULATIONS ARE WHAT-IF ESTIMATES · NOT OBSERVED EVENTS <span>·</span> MODEL WARNINGS AND DEFAULTS ARE SHOWN WITH THE RESULT</div></section>}
-      <footer className="page-footer"><span>SurgeEgress <b>·</b> EGRESS DEMAND INTELLIGENCE</span><span>BARCLAYS CENTER <i/> CITI FIELD <i/> NEW YORK CITY</span></footer>
+      <SiteFooter />
     </div>
   </main>;
 }

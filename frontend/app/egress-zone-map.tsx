@@ -10,6 +10,10 @@ import {
   formatMinutesOffsetClock,
   HistoryBucket,
   HistoryPayload,
+  interpolateZoneValues,
+  RADAR_MAX_OFFSET,
+  RADAR_MIN_OFFSET,
+  RADAR_MS_PER_MINUTE,
   VenueMapConfig,
   ZoneCollection,
   ZoneFeature,
@@ -57,44 +61,6 @@ const demandColor = (count: number | null, maxCount: number) => {
   return `hsl(${hue} 72% ${light}%)`;
 };
 
-function interpolateZoneValues(
-  buckets: HistoryBucket[],
-  zones: number[],
-  minuteOffset: number,
-): { fares: Record<string, number | null>; counts: Record<string, number | null> } {
-  const fares: Record<string, number | null> = {};
-  const counts: Record<string, number | null> = {};
-  if (!buckets.length) {
-    for (const z of zones) {
-      fares[String(z)] = null;
-      counts[String(z)] = null;
-    }
-    return { fares, counts };
-  }
-
-  const clamped = Math.max(-30, Math.min(75, minuteOffset));
-  const rawIdx = (clamped + 30) / 15;
-  const i0 = Math.min(buckets.length - 1, Math.max(0, Math.floor(rawIdx)));
-  const i1 = Math.min(buckets.length - 1, i0 + 1);
-  const alpha = i0 === i1 ? 0 : Math.max(0, Math.min(1, rawIdx - i0));
-  const b0 = buckets[i0];
-  const b1 = buckets[i1];
-
-  const interp = (v0: number | null | undefined, v1: number | null | undefined) => {
-    if (v0 != null && v1 != null) return v0 + alpha * (v1 - v0);
-    if (v0 != null) return v0;
-    if (v1 != null) return v1;
-    return null;
-  };
-
-  for (const z of zones) {
-    const k = String(z);
-    fares[k] = interp(b0.zone_fares?.[k], b1.zone_fares?.[k]);
-    counts[k] = interp(b0.counts[k], b1.counts[k]);
-  }
-  return { fares, counts };
-}
-
 export default function EgressZoneMap({
   venueZoneId,
   eventId,
@@ -111,13 +77,24 @@ export default function EgressZoneMap({
   } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [minuteOffset, setMinuteOffset] = useState(-30);
+  const [minuteOffset, setMinuteOffset] = useState(RADAR_MIN_OFFSET);
   const [playing, setPlaying] = useState(true);
   const [selectedZone, setSelectedZone] = useState<number | null>(null);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [panUnlocked, setPanUnlocked] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
   const targetLayerRef = useRef<Leaflet.GeoJSON<ZoneFeature["properties"]> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(pointer: coarse)");
+    const update = () => setIsTouchDevice(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -149,17 +126,17 @@ export default function EgressZoneMap({
 
   // Reset timeline when switching events or venues
   useEffect(() => {
-    setMinuteOffset(-30);
+    setMinuteOffset(RADAR_MIN_OFFSET);
     setPlaying(true);
     setSelectedZone(null);
   }, [eventId, venueZoneId]);
 
-  // Auto-playing 1-minute radar loop (-30m to +75m at ~200ms/min)
+  // Auto-playing 1-minute radar loop (-30m to +75m at 4s per 30 minutes)
   useEffect(() => {
     if (!playing) return;
     const id = window.setInterval(() => {
-      setMinuteOffset((prev) => (prev >= 75 ? -30 : prev + 1));
-    }, 200);
+      setMinuteOffset((prev) => (prev >= RADAR_MAX_OFFSET ? RADAR_MIN_OFFSET : prev + 1));
+    }, RADAR_MS_PER_MINUTE);
     return () => window.clearInterval(id);
   }, [playing]);
 
@@ -272,6 +249,7 @@ export default function EgressZoneMap({
         zoom: 13,
         maxZoom: 16,
         scrollWheelZoom: false,
+        dragging: !(typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches),
       });
       mapInstance = map;
       mapRef.current = map;
@@ -359,6 +337,17 @@ export default function EgressZoneMap({
       }
     };
   }, [mapAssets, cfg, backgroundFeatures, targetFeatures, venueZoneId]);
+
+  // Sync Leaflet dragging with touch scroll-lock toggle so vertical page scroll isn't hijacked
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!isTouchDevice || panUnlocked) {
+      map.dragging.enable();
+    } else {
+      map.dragging.disable();
+    }
+  }, [isTouchDevice, panUnlocked, mapAssets, cfg]);
 
   // Smooth per-minute polygon restyle without remounting Leaflet
   useEffect(() => {
@@ -509,12 +498,24 @@ export default function EgressZoneMap({
         </div>
       ) : null}
 
-      <div
-        ref={mapContainerRef}
-        className="history-map-frame"
-        role="region"
-        aria-label={`Interactive 1-minute egress radar map for ${VENUES[venueZoneId].name}`}
-      />
+      <div className="map-canvas-shell">
+        <div
+          ref={mapContainerRef}
+          className={`history-map-frame${isTouchDevice && !panUnlocked ? " map-touch-scroll-safe" : ""}`}
+          role="region"
+          aria-label={`Interactive 1-minute egress radar map for ${VENUES[venueZoneId].name}`}
+        />
+        {isTouchDevice && (
+          <button
+            type="button"
+            className={`map-pan-toggle${panUnlocked ? " map-pan-active" : ""}`}
+            aria-pressed={panUnlocked}
+            onClick={() => setPanUnlocked((v) => !v)}
+          >
+            {panUnlocked ? "Lock page scroll" : "Unlock map pan"}
+          </button>
+        )}
+      </div>
 
       {/* Radar Playback & 1-Minute Scrubber */}
       <div className="radar-controls">
@@ -548,7 +549,7 @@ export default function EgressZoneMap({
           <div className="radar-ticks">
             <span>-30m</span>
             <span>-15m</span>
-            <span>0m (End)</span>
+            <span>0m<span className="tick-end-suffix"> (End)</span></span>
             <span>+15m</span>
             <span>+30m</span>
             <span>+45m</span>

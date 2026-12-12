@@ -3,14 +3,18 @@
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatClock, formatOffset, VenueEvent, VENUES } from "@/lib/contracts";
-
-type ZoneProps = { zone_id: number; name: string; borough?: string };
-type ZoneFeature = GeoJSON.Feature<GeoJSON.Geometry, ZoneProps>;
-type ZoneCollection = GeoJSON.FeatureCollection<GeoJSON.Geometry, ZoneProps>;
-type Bucket = { time_bin: string; mins_since_end: number; counts: Record<string, number | null> };
-type History = { events: Record<string, { venue_zone_id: number; buckets: Bucket[] }> };
-type VenueConfig = Record<string, { zones: number[]; coordinates: [number, number] }>;
+import { VenueEvent, VENUES } from "@/lib/contracts";
+import {
+  formatMinutesOffsetClock,
+  HistoryPayload,
+  interpolateZoneValues,
+  RADAR_MAX_OFFSET,
+  RADAR_MIN_OFFSET,
+  RADAR_MS_PER_MINUTE,
+  VenueMapConfig,
+  ZoneCollection,
+  ZoneFeature,
+} from "@/lib/showcase";
 
 const color = (count: number | null, max: number) =>
   count === null ? "#dce2e4" : `hsl(${120 - (120 * count) / Math.max(1, max)} 65% 48%)`;
@@ -22,16 +26,32 @@ const ESRI_LIGHT_GRAY_REF_URL =
 const ESRI_ATTRIBUTION = "Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap contributors";
 
 export default function HistoryMap({ event }: { event: VenueEvent }) {
-  const [data, setData] = useState<{ features: ZoneFeature[]; history: History; venues: VenueConfig } | null>(null);
+  const [data, setData] = useState<{
+    features: ZoneFeature[];
+    history: HistoryPayload;
+    venues: VenueMapConfig;
+  } | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [index, setIndex] = useState(0);
+  const [minuteOffset, setMinuteOffset] = useState(RADAR_MIN_OFFSET);
+  const [playing, setPlaying] = useState(true);
   const [selected, setSelected] = useState<number | null>(null);
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [panUnlocked, setPanUnlocked] = useState(false);
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const leafletRef = useRef<typeof Leaflet | null>(null);
   const mapRef = useRef<Leaflet.Map | null>(null);
-  const targetLayerRef = useRef<Leaflet.GeoJSON<ZoneProps> | null>(null);
+  const targetLayerRef = useRef<Leaflet.GeoJSON<ZoneFeature["properties"]> | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(pointer: coarse)");
+    const update = () => setIsTouchDevice(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -43,8 +63,8 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
     };
     Promise.all([
       loadJson<ZoneCollection>("/maps/taxi-zones.geojson"),
-      loadJson<History>("/maps/history.json"),
-      loadJson<VenueConfig>("/maps/venues.json"),
+      loadJson<HistoryPayload>("/maps/history.json"),
+      loadJson<VenueMapConfig>("/maps/venues.json"),
     ])
       .then(([geo, history, venues]) => {
         if (active) setData({ features: geo.features, history, venues });
@@ -58,11 +78,22 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
   }, [attempt]);
 
   useEffect(() => {
-    setIndex(0);
+    setMinuteOffset(RADAR_MIN_OFFSET);
+    setPlaying(true);
     setSelected(null);
   }, [event.event_id]);
 
+  // Auto-playing 1-minute radar loop (-30m to +75m at 4s per 30 minutes)
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setMinuteOffset((prev) => (prev >= RADAR_MAX_OFFSET ? RADAR_MIN_OFFSET : prev + 1));
+    }, RADAR_MS_PER_MINUTE);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
   const cfg = data?.venues[String(event.venue_zone_id)];
+  const zones = useMemo(() => cfg?.zones ?? [event.venue_zone_id], [cfg, event.venue_zone_id]);
   const targetFeatures = useMemo(
     () => (data && cfg ? data.features.filter((feature) => cfg.zones.includes(feature.properties.zone_id)) : []),
     [data, cfg],
@@ -71,14 +102,44 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
     () => (data && cfg ? data.features.filter((feature) => !cfg.zones.includes(feature.properties.zone_id)) : []),
     [data, cfg],
   );
-  const buckets = data?.history.events[event.event_id]?.buckets ?? [];
-  const current = buckets[Math.min(index, Math.max(0, buckets.length - 1))];
+  const buckets = useMemo(
+    () => data?.history.events[event.event_id]?.buckets ?? [],
+    [data?.history, event.event_id],
+  );
   const values = useMemo(
     () => buckets.flatMap((bucket) => Object.values(bucket.counts)).filter((n): n is number => n !== null),
     [buckets],
   );
   // Fixed across this event's full window so identical colors mean identical counts.
   const max = Math.max(1, ...values);
+
+  const currentInterp = useMemo(
+    () => interpolateZoneValues(buckets, zones, minuteOffset),
+    [buckets, zones, minuteOffset],
+  );
+  const prevInterp = useMemo(
+    () => interpolateZoneValues(buckets, zones, Math.max(RADAR_MIN_OFFSET, minuteOffset - 1)),
+    [buckets, zones, minuteOffset],
+  );
+  const nextInterp = useMemo(
+    () => interpolateZoneValues(buckets, zones, RADAR_MIN_OFFSET + 1),
+    [buckets, zones],
+  );
+
+  const primaryCountNow = currentInterp.counts[String(event.venue_zone_id)] ?? null;
+  const pickupVelocityPerMin = useMemo(() => {
+    if (!buckets.length) return null;
+    if (minuteOffset === RADAR_MIN_OFFSET) {
+      const c0 = currentInterp.counts[String(event.venue_zone_id)];
+      const c1 = nextInterp.counts[String(event.venue_zone_id)];
+      return c0 !== null && c1 !== null ? c1 - c0 : null;
+    }
+    const cp = prevInterp.counts[String(event.venue_zone_id)];
+    return primaryCountNow !== null && cp !== null ? primaryCountNow - cp : null;
+  }, [buckets.length, minuteOffset, primaryCountNow, currentInterp.counts, prevInterp.counts, nextInterp.counts, event.venue_zone_id]);
+
+  const eventEndIso =
+    buckets.find((b) => b.mins_since_end === 0)?.time_bin ?? event.event_end;
 
   useEffect(() => {
     const container = mapContainerRef.current;
@@ -96,6 +157,7 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
         zoom: 13,
         maxZoom: 16,
         scrollWheelZoom: false,
+        dragging: !(typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches),
       });
       mapInstance = map;
       mapRef.current = map;
@@ -143,7 +205,7 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
       }
 
       const targetCollection: ZoneCollection = { type: "FeatureCollection", features: targetFeatures };
-      const targetLayer = L.geoJSON<ZoneProps>(targetCollection, {
+      const targetLayer = L.geoJSON<ZoneFeature["properties"]>(targetCollection, {
         onEachFeature: (feature, layer) => {
           layer.on({
             mouseover: () => setSelected(feature.properties.zone_id),
@@ -188,6 +250,18 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
     };
   }, [data, cfg, backgroundFeatures, targetFeatures, event.venue_zone_id]);
 
+  // Sync Leaflet dragging with touch scroll-lock toggle so vertical page scroll isn't hijacked
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (!isTouchDevice || panUnlocked) {
+      map.dragging.enable();
+    } else {
+      map.dragging.disable();
+    }
+  }, [isTouchDevice, panUnlocked, data, cfg]);
+
+  // Smooth per-minute polygon restyle without remounting Leaflet
   useEffect(() => {
     const layerGroup = targetLayerRef.current;
     if (!layerGroup) return;
@@ -197,13 +271,13 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
       const feature = pathLayer.feature;
       if (!feature) return;
       const zoneId = feature.properties.zone_id;
-      const zoneCount = current?.counts[String(zoneId)] ?? null;
+      const zoneCount = currentInterp.counts[String(zoneId)] ?? null;
       const isPrimary = zoneId === event.venue_zone_id;
       const isSelected = zoneId === selected;
 
       pathLayer.setStyle({
         fillColor: color(zoneCount, max),
-        fillOpacity: zoneCount === null ? 0.45 : 0.62,
+        fillOpacity: zoneCount === null ? 0.45 : 0.65,
         color: isSelected ? "#18221d" : isPrimary ? "#18221d" : "#4b6d9b",
         weight: isSelected ? 3.5 : isPrimary ? 3 : 1.75,
         dashArray: isPrimary || isSelected ? undefined : "4 3",
@@ -215,7 +289,7 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
       }
 
       const roleLabel = isPrimary ? "Primary zone" : "Spillover zone";
-      const countText = zoneCount === null ? "No data" : `${zoneCount} pickups`;
+      const countText = zoneCount === null ? "No data" : `~${Math.round(zoneCount)} pickups/15m`;
       const tooltipHtml = `<strong>${feature.properties.zone_id} · ${feature.properties.name}</strong><br/>${roleLabel} · ${countText}`;
       if (pathLayer.getTooltip()) {
         pathLayer.setTooltipContent(tooltipHtml);
@@ -223,25 +297,27 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
         pathLayer.bindTooltip(tooltipHtml, { sticky: true, direction: "top" });
       }
     });
-  }, [current, event.venue_zone_id, max, selected, data]);
+  }, [currentInterp, event.venue_zone_id, max, selected, data]);
 
   if (error) {
     return (
       <section className="history-map">
         <p role="alert">{error}</p>
-        <button onClick={() => setAttempt((a) => a + 1)}>Retry map</button>
+        <button className="secondary-button" onClick={() => setAttempt((a) => a + 1)}>
+          Retry map
+        </button>
       </section>
     );
   }
   if (!data || !cfg) {
     return (
       <section className="history-map" role="status">
-        Loading historical map…
+        Loading 1-minute historical pickup radar…
       </section>
     );
   }
 
-  const count = (id: number) => current?.counts[String(id)] ?? null;
+  const count = (id: number) => currentInterp.counts[String(id)] ?? null;
   const hasCounts = targetFeatures.some((feature) => count(feature.properties.zone_id) !== null);
   const sortedTargets = [...targetFeatures].sort((a, b) => {
     if (a.properties.zone_id === event.venue_zone_id) return -1;
@@ -249,24 +325,109 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
     return a.properties.zone_id - b.properties.zone_id;
   });
 
+  const hottestZone = [...targetFeatures].sort((a, b) => {
+    const ca = count(a.properties.zone_id) ?? -1;
+    const cb = count(b.properties.zone_id) ?? -1;
+    return cb - ca;
+  })[0] ?? null;
+  const hottestCount = hottestZone ? count(hottestZone.properties.zone_id) : null;
+
+  const velocityLabel =
+    pickupVelocityPerMin === null
+      ? null
+      : pickupVelocityPerMin > 0.25
+        ? { text: `+${pickupVelocityPerMin.toFixed(1)}/min · Climbing`, cls: "radar-vel-up" }
+        : pickupVelocityPerMin < -0.25
+          ? { text: `${pickupVelocityPerMin.toFixed(1)}/min · Cooling down`, cls: "radar-vel-down" }
+          : { text: "0.0/min · Steady", cls: "radar-vel-flat" };
+
   return (
     <section className="history-map" aria-label="Historical pickups by taxi zone">
       <div className="section-label">
-        <span>HISTORICAL PICKUPS BY ZONE</span>
+        <span>HISTORICAL PICKUPS BY ZONE · 1-MIN AUTO-PLAY</span>
         <span>★ {VENUES[event.venue_zone_id].name}</span>
       </div>
-      <p>Recorded pickups · unweighted · New York local time</p>
-      {!hasCounts && (
+      <p>Recorded pickups · unweighted · smoothly interpolated across 15-min buckets · New York local time</p>
+
+      {!buckets.length || !hasCounts ? (
         <p className="notice-box notice-warning" role="status">
           Zone counts are unavailable for this interval. Gray means missing data, not zero pickups.
         </p>
-      )}
-      <div
-        ref={mapContainerRef}
-        className="history-map-frame"
-        role="region"
-        aria-label={`Interactive NYC taxi zone map centered on ${VENUES[event.venue_zone_id].name}`}
-      />
+      ) : hottestZone && hottestCount !== null ? (
+        <div className="radar-highlight-bar" style={{ marginBottom: 10 }}>
+          <div>
+            <strong>PEAK ACTIVITY ZONE · {formatMinutesOffsetClock(eventEndIso, minuteOffset).toUpperCase()}</strong>
+            <span>
+              Zone {hottestZone.properties.zone_id} ({hottestZone.properties.name}):{" "}
+              <b>~{Math.round(hottestCount)} pickups/15m</b>
+              {hottestZone.properties.zone_id === event.venue_zone_id ? " · Primary zone" : " · Spillover zone"}
+            </span>
+          </div>
+          {velocityLabel && <span className={`radar-vel-pill ${velocityLabel.cls}`}>{velocityLabel.text}</span>}
+        </div>
+      ) : null}
+
+      <div className="map-canvas-shell">
+        <div
+          ref={mapContainerRef}
+          className={`history-map-frame${isTouchDevice && !panUnlocked ? " map-touch-scroll-safe" : ""}`}
+          role="region"
+          aria-label={`Interactive NYC taxi zone radar centered on ${VENUES[event.venue_zone_id].name}`}
+        />
+        {isTouchDevice && (
+          <button
+            type="button"
+            className={`map-pan-toggle${panUnlocked ? " map-pan-active" : ""}`}
+            aria-pressed={panUnlocked}
+            onClick={() => setPanUnlocked((v) => !v)}
+          >
+            {panUnlocked ? "Lock page scroll" : "Unlock map pan"}
+          </button>
+        )}
+      </div>
+
+      {/* Synchronized Weather-Style Radar Playback & 1-Minute Scrubber */}
+      <div className="radar-controls" style={{ marginTop: 10 }}>
+        <button
+          type="button"
+          className="radar-play-btn"
+          aria-label={playing ? "Pause historical pickup radar" : "Play historical pickup radar"}
+          onClick={() => setPlaying((p) => !p)}
+        >
+          {playing ? "⏸ Pause" : "▶ Play"}
+        </button>
+        <div className="radar-slider-col">
+          <div className="radar-slider-meta">
+            <strong>{formatMinutesOffsetClock(eventEndIso, minuteOffset)}</strong>
+            {velocityLabel && <span className={`radar-vel-pill ${velocityLabel.cls}`}>{velocityLabel.text}</span>}
+          </div>
+          <input
+            aria-label="1-minute historical pickup timeline scrubber"
+            type="range"
+            min={RADAR_MIN_OFFSET}
+            max={RADAR_MAX_OFFSET}
+            step={1}
+            value={minuteOffset}
+            disabled={!buckets.length}
+            onPointerDown={() => setPlaying(false)}
+            onChange={(e) => {
+              setPlaying(false);
+              setMinuteOffset(Number(e.target.value));
+            }}
+          />
+          <div className="radar-ticks">
+            <span>-30m</span>
+            <span>-15m</span>
+            <span>0m</span>
+            <span>+15m</span>
+            <span>+30m</span>
+            <span>+45m</span>
+            <span>+60m</span>
+            <span>+75m</span>
+          </div>
+        </div>
+      </div>
+
       <div className="map-legend">
         {values.length > 0 && (
           <>
@@ -280,32 +441,20 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
         <span className="legend-zone-box legend-spillover" />Spillover zones <i />
         <span className="legend-zone-box legend-nyc-bg" />Other NYC zones
       </div>
-      <label className="map-slider">
-        {current
-          ? `${formatOffset(current.mins_since_end)} · ${formatClock(current.time_bin)} (15-minute interval)`
-          : "No event window available"}
-        <input
-          aria-label="Historical map time interval"
-          type="range"
-          min="0"
-          max={Math.max(0, buckets.length - 1)}
-          value={Math.min(index, Math.max(0, buckets.length - 1))}
-          disabled={!buckets.length}
-          onChange={(e) => setIndex(Number(e.target.value))}
-        />
-      </label>
+
       <div className="table-scroll">
         <table>
           <thead>
             <tr>
               <th>ZONE</th>
               <th>ROLE</th>
-              <th>PICKUPS</th>
+              <th>PICKUPS / 15M</th>
             </tr>
           </thead>
           <tbody>
             {sortedTargets.map((feature) => {
               const zoneId = feature.properties.zone_id;
+              const zoneCount = count(zoneId);
               return (
                 <tr
                   key={zoneId}
@@ -317,7 +466,7 @@ export default function HistoryMap({ event }: { event: VenueEvent }) {
                     {zoneId} · {feature.properties.name}
                   </td>
                   <td>{zoneId === event.venue_zone_id ? "Primary" : "Spillover"}</td>
-                  <td>{count(zoneId) ?? "Unavailable"}</td>
+                  <td>{zoneCount === null ? "Unavailable" : Math.round(zoneCount)}</td>
                 </tr>
               );
             })}

@@ -84,6 +84,49 @@ export type VenueMapConfig = Record<
   { zones: number[]; coordinates: [number, number] }
 >;
 
+export const RADAR_MIN_OFFSET = -30;
+export const RADAR_MAX_OFFSET = 75;
+/** 4000ms per 30-minute span (~133.33ms per 1-minute step). */
+export const RADAR_MS_PER_MINUTE = 4000 / 30;
+
+export function interpolateZoneValues(
+  buckets: HistoryBucket[],
+  zones: number[],
+  minuteOffset: number,
+): { fares: Record<string, number | null>; counts: Record<string, number | null> } {
+  const fares: Record<string, number | null> = {};
+  const counts: Record<string, number | null> = {};
+  if (!buckets.length) {
+    for (const z of zones) {
+      fares[String(z)] = null;
+      counts[String(z)] = null;
+    }
+    return { fares, counts };
+  }
+
+  const clamped = Math.max(RADAR_MIN_OFFSET, Math.min(RADAR_MAX_OFFSET, minuteOffset));
+  const rawIdx = (clamped - RADAR_MIN_OFFSET) / 15;
+  const i0 = Math.min(buckets.length - 1, Math.max(0, Math.floor(rawIdx)));
+  const i1 = Math.min(buckets.length - 1, i0 + 1);
+  const alpha = i0 === i1 ? 0 : Math.max(0, Math.min(1, rawIdx - i0));
+  const b0 = buckets[i0];
+  const b1 = buckets[i1];
+
+  const interp = (v0: number | null | undefined, v1: number | null | undefined) => {
+    if (v0 != null && v1 != null) return v0 + alpha * (v1 - v0);
+    if (v0 != null) return v0;
+    if (v1 != null) return v1;
+    return null;
+  };
+
+  for (const z of zones) {
+    const k = String(z);
+    fares[k] = interp(b0.zone_fares?.[k], b1.zone_fares?.[k]);
+    counts[k] = interp(b0.counts[k], b1.counts[k]);
+  }
+  return { fares, counts };
+}
+
 export function formatCurrency(value: number | null | undefined): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "—";
   return `$${value.toFixed(2)}`;
