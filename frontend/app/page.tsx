@@ -150,6 +150,10 @@ function friendlyWarning(warning: string) {
 
 const DEFAULT_SIM_VENUE: VenueZoneId = 93;
 const DEFAULT_SIM_END = "2025-10-11T22:30";
+const SAMPLE_SCENARIOS: { label: string; preset: ScenarioPresetPayload }[] = [
+  { label: "Citi Field concert · dry July", preset: { venue_zone_id: 93, event_type: "concert", estimated_event_end: "2025-07-26T23:00", attendance: null, rain: false } },
+  { label: "Barclays basketball · rainy December", preset: { venue_zone_id: 181, event_type: "basketball", estimated_event_end: "2025-12-20T22:00", attendance: null, rain: true } },
+];
 
 function SimMetricChart({
   title,
@@ -297,14 +301,17 @@ function SimulationForm({ options, preset, result, simulatedVenueId, resultError
   const attendanceBounds = VENUES[venueId].attendance;
   const capacityPct = Math.round((attendance / attendanceBounds.max) * 100);
 
-  useEffect(() => {
-    if (!preset) return;
-    setVenueId(preset.venue_zone_id);
-    setEventType(preset.event_type);
-    setEventEnd(preset.estimated_event_end);
-    setAttendance(clampAttendanceForVenue(preset.venue_zone_id, preset.attendance));
-    setRain(preset.rain);
+  function applyPreset(next: ScenarioPresetPayload) {
+    setVenueId(next.venue_zone_id);
+    setEventType(next.event_type);
+    setEventEnd(next.estimated_event_end);
+    setAttendance(clampAttendanceForVenue(next.venue_zone_id, next.attendance));
+    setRain(next.rain);
     setFormError("");
+  }
+
+  useEffect(() => {
+    if (preset) applyPreset(preset);
   }, [preset]);
 
   useEffect(() => {
@@ -345,7 +352,7 @@ function SimulationForm({ options, preset, result, simulatedVenueId, resultError
 
   return <div className="sim-layout">
     <form className="sim-form" onSubmit={submit}>
-      <div className="sim-form-intro"><span className="eyebrow"><Icon name="spark" size={14}/> SCENARIO BUILDER</span><h2>Test a what-if event.</h2><p>Set a venue, event end time, and expected attendance to simulate demand, passenger fares, and driver payouts.</p></div>
+      <div className="sim-form-intro"><span className="eyebrow"><Icon name="spark" size={14}/> SCENARIO BUILDER</span><h2>Test a what-if event.</h2><p>Set a venue, event end time, and expected attendance to simulate demand, passenger fares, and driver payouts.</p><div className="sim-actions sim-samples">{SAMPLE_SCENARIOS.map(({ label, preset: sample }, index) => <button key={label} type="button" className="secondary-button" onClick={() => applyPreset(sample)}>Use case {index + 1}: {label}</button>)}</div></div>
       <div className="form-grid">
         <label className="field span-2"><span>VENUE</span><select value={venueId} onChange={(event) => handleVenueChange(Number(event.target.value) as VenueZoneId)}><option value={93}>Citi Field · Queens</option><option value={181}>Barclays Center · Brooklyn</option></select><small>Forecast covers the complete venue catchment.</small></label>
         <label className="field"><span>EVENT TYPE</span><select value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={!eventTypes.length}>{eventTypes.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase())}</option>)}</select></label>
