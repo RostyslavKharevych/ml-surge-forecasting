@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatClock, formatDate } from "@/lib/contracts";
+import { clampAttendanceForVenue, formatClock, formatDate } from "@/lib/contracts";
 import {
   formatCurrency,
   ScenarioPresetPayload,
@@ -33,7 +33,6 @@ export default function DriverView({ onSimulatePreset }: DriverViewProps) {
 
   const handleSimulate = () => {
     if (!activeShowcase || !ev) return;
-    const maxCap = activeShowcase.venue_zone_id === 181 ? 19000 : 42000;
     onSimulatePreset({
       venue_zone_id: activeShowcase.venue_zone_id,
       event_type: ev.event_type,
@@ -41,7 +40,7 @@ export default function DriverView({ onSimulatePreset }: DriverViewProps) {
       attendance:
         ev.attendance_est === null
           ? null
-          : Math.min(maxCap, Math.max(1, ev.attendance_est)),
+          : clampAttendanceForVenue(activeShowcase.venue_zone_id, ev.attendance_est),
       rain: false,
     });
   };

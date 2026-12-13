@@ -1,7 +1,7 @@
 "use client";
 
 import { PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatClock, formatDate, VenueZoneId } from "@/lib/contracts";
+import { clampAttendanceForVenue, formatClock, formatDate, VenueZoneId } from "@/lib/contracts";
 
 type Persona = "driver" | "rider";
 
@@ -266,12 +266,14 @@ export default function LandingOverview({
 
   const handleSimulate = () => {
     if (!activeShowcase || !ev) return;
-    const maxCap = activeShowcase.venue_zone_id === 181 ? 19000 : 42000;
     onSimulatePreset({
       venue_zone_id: activeShowcase.venue_zone_id,
       event_type: ev.event_type,
       estimated_event_end: ev.event_end.slice(0, 16),
-      attendance: ev.attendance_est === null ? null : Math.min(maxCap, Math.max(1, ev.attendance_est)),
+      attendance:
+        ev.attendance_est === null
+          ? null
+          : clampAttendanceForVenue(activeShowcase.venue_zone_id, ev.attendance_est),
       rain: false,
     });
   };

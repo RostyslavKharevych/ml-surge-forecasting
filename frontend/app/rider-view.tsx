@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { formatClock, formatDate, formatOffset } from "@/lib/contracts";
+import { clampAttendanceForVenue, formatClock, formatDate, formatOffset } from "@/lib/contracts";
 import {
   formatCurrency,
   HistoryPayload,
@@ -91,7 +91,6 @@ export default function RiderView({ onSimulatePreset }: RiderViewProps) {
 
   const handleSimulate = () => {
     if (!activeShowcase || !ev) return;
-    const maxCap = activeShowcase.venue_zone_id === 181 ? 19000 : 42000;
     onSimulatePreset({
       venue_zone_id: activeShowcase.venue_zone_id,
       event_type: ev.event_type,
@@ -99,7 +98,7 @@ export default function RiderView({ onSimulatePreset }: RiderViewProps) {
       attendance:
         ev.attendance_est === null
           ? null
-          : Math.min(maxCap, Math.max(1, ev.attendance_est)),
+          : clampAttendanceForVenue(activeShowcase.venue_zone_id, ev.attendance_est),
       rain: false,
     });
   };

@@ -2,7 +2,7 @@ import unittest
 
 from fastapi.testclient import TestClient
 
-from src.api import app
+from src.api import app, parse_cors_origins
 from src.features.modeling import BUCKETS
 from src.models.serving_artifacts import EVENT_COLUMNS
 from src.models.simulate import EVENT_TYPES, RAINY_MM
@@ -116,22 +116,35 @@ class MetricsTests(unittest.TestCase):
 
 
 class CorsTests(unittest.TestCase):
-    def test_allows_external_tunnel_and_lan_origins(self):
-        origin = "https://surge-demo.trycloudflare.com"
-        preflight = client.options(
-            "/simulate",
-            headers={
-                "Origin": origin,
-                "Access-Control-Request-Method": "POST",
-                "Access-Control-Request-Headers": "content-type",
-            },
-        )
-        self.assertEqual(preflight.status_code, 200)
-        self.assertEqual(preflight.headers.get("access-control-allow-origin"), "*")
+    def test_allows_external_tunnel_and_production_origins(self):
+        for origin in (
+            "https://surge-demo.trycloudflare.com",
+            "https://surgeegress.com",
+            "https://www.surgeegress.com",
+        ):
+            with self.subTest(origin=origin):
+                preflight = client.options(
+                    "/simulate",
+                    headers={
+                        "Origin": origin,
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": "content-type",
+                    },
+                )
+                self.assertEqual(preflight.status_code, 200)
+                self.assertEqual(preflight.headers.get("access-control-allow-origin"), "*")
 
-        get_resp = client.get("/simulate/options", headers={"Origin": origin})
-        self.assertEqual(get_resp.status_code, 200)
-        self.assertEqual(get_resp.headers.get("access-control-allow-origin"), "*")
+                get_resp = client.get("/simulate/options", headers={"Origin": origin})
+                self.assertEqual(get_resp.status_code, 200)
+                self.assertEqual(get_resp.headers.get("access-control-allow-origin"), "*")
+
+    def test_parse_cors_origins_supports_explicit_production_allowlist(self):
+        self.assertEqual(parse_cors_origins("*"), ["*"])
+        self.assertEqual(parse_cors_origins(""), ["*"])
+        self.assertEqual(
+            parse_cors_origins(" https://surgeegress.com , https://www.surgeegress.com "),
+            ["https://surgeegress.com", "https://www.surgeegress.com"],
+        )
 
 
 if __name__ == "__main__":

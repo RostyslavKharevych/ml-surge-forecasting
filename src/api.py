@@ -38,12 +38,14 @@ EVALUATION_SUMMARY = json.loads((ARTIFACTS_DIR / "evaluation_summary.json").read
 
 app = FastAPI(title="Surge Regressor API")
 
-_raw_cors_origins = os.environ.get("CORS_ALLOW_ORIGINS", "*").strip()
-CORS_ALLOW_ORIGINS = (
-    ["*"]
-    if not _raw_cors_origins or _raw_cors_origins == "*"
-    else [origin.strip() for origin in _raw_cors_origins.split(",") if origin.strip()]
-)
+def parse_cors_origins(raw: str | None) -> list[str]:
+    cleaned = (raw or "").strip()
+    if not cleaned or cleaned == "*":
+        return ["*"]
+    return [origin.strip() for origin in cleaned.split(",") if origin.strip()]
+
+
+CORS_ALLOW_ORIGINS = parse_cors_origins(os.environ.get("CORS_ALLOW_ORIGINS", "*"))
 
 app.add_middleware(
     CORSMiddleware,
