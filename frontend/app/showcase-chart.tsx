@@ -1,6 +1,6 @@
 "use client";
 
-import { MouseEvent, useCallback, useMemo, useRef, useState } from "react";
+import { PointerEvent, useCallback, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/lib/contracts";
 import {
   formatCurrency,
@@ -190,25 +190,34 @@ export default function ShowcaseChart({
     return { startIdx, endIdx, peakIdx, peakVal, stagingIdx };
   }, [series, ev, extractor, stagingTs]);
 
-  // 1:1 cursor-locked pointer conversion via SVG CTM inverse
-  const handleSvgMouseMove = (e: MouseEvent<SVGSVGElement>) => {
+  // 1:1 cursor/touch-locked pointer conversion via SVG CTM inverse
+  const updateHoverFromClientX = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg || !series.length) return;
     const ctm = svg.getScreenCTM();
     let svgX: number;
     if (ctm) {
       const pt = svg.createSVGPoint();
-      pt.x = e.clientX;
-      pt.y = e.clientY;
+      pt.x = clientX;
+      pt.y = clientY;
       svgX = pt.matrixTransform(ctm.inverse()).x;
     } else {
       const rect = svg.getBoundingClientRect();
       if (rect.width <= 0) return;
-      svgX = ((e.clientX - rect.left) / rect.width) * W;
+      svgX = ((clientX - rect.left) / rect.width) * W;
     }
     const clamped = Math.max(padL, Math.min(W - padR, svgX));
     const idx = Math.round(((clamped - padL) / plotW) * (series.length - 1));
     setHoverIndex(Math.max(0, Math.min(series.length - 1, idx)));
+  };
+
+  const handleSvgPointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") return;
+    updateHoverFromClientX(e.clientX, e.clientY);
+  };
+
+  const handleSvgPointerDown = (e: PointerEvent<SVGSVGElement>) => {
+    updateHoverFromClientX(e.clientX, e.clientY);
   };
 
   const activePoint = hoverIndex !== null ? series[hoverIndex] ?? null : null;
@@ -245,8 +254,11 @@ export default function ShowcaseChart({
           viewBox={`0 0 ${W} ${H}`}
           role="img"
           aria-label={`${showcase.venue_name} ${ev.title} 24-hour ${mode} chart`}
-          onMouseMove={handleSvgMouseMove}
-          onMouseLeave={() => setHoverIndex(null)}
+          onPointerMove={handleSvgPointerMove}
+          onPointerDown={handleSvgPointerDown}
+          onPointerLeave={(e) => {
+            if (e.pointerType !== "touch") setHoverIndex(null);
+          }}
         >
           <defs>
             <linearGradient id={`obsFill-${mode}`} x1="0" x2="0" y1="0" y2="1">
@@ -547,7 +559,7 @@ export default function ShowcaseChart({
             </>
           ) : (
             <span className="ov-hover-prompt">
-              Hover anywhere across the 24-hour timeline to inspect exact 15-minute observed, baseline, and LightGBM forecast values.
+              Hover or tap anywhere across the 24-hour timeline to inspect exact 15-minute observed, baseline, and LightGBM forecast values.
             </span>
           )}
         </div>

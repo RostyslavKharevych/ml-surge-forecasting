@@ -3,9 +3,11 @@
 
 from datetime import date
 import json
+import os
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -35,6 +37,21 @@ SIMULATE_ARTIFACTS = simulate.load_artifacts()
 EVALUATION_SUMMARY = json.loads((ARTIFACTS_DIR / "evaluation_summary.json").read_text())
 
 app = FastAPI(title="Surge Regressor API")
+
+_raw_cors_origins = os.environ.get("CORS_ALLOW_ORIGINS", "*").strip()
+CORS_ALLOW_ORIGINS = (
+    ["*"]
+    if not _raw_cors_origins or _raw_cors_origins == "*"
+    else [origin.strip() for origin in _raw_cors_origins.split(",") if origin.strip()]
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 class Scenario(BaseModel):

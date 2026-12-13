@@ -115,5 +115,24 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(len(body["scatter_points"]), 792)
 
 
+class CorsTests(unittest.TestCase):
+    def test_allows_external_tunnel_and_lan_origins(self):
+        origin = "https://surge-demo.trycloudflare.com"
+        preflight = client.options(
+            "/simulate",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "content-type",
+            },
+        )
+        self.assertEqual(preflight.status_code, 200)
+        self.assertEqual(preflight.headers.get("access-control-allow-origin"), "*")
+
+        get_resp = client.get("/simulate/options", headers={"Origin": origin})
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertEqual(get_resp.headers.get("access-control-allow-origin"), "*")
+
+
 if __name__ == "__main__":
     unittest.main()
