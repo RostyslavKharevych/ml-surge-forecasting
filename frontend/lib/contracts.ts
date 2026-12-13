@@ -41,10 +41,58 @@ export type SimulationResponse = {
   warnings: string[];
 };
 
-export const VENUES: Record<VenueZoneId, { name: string; short: string; city: string }> = {
-  181: { name: "Barclays Center", short: "BARCLAYS", city: "Brooklyn, NY" },
-  93: { name: "Citi Field", short: "CITI FIELD", city: "Queens, NY" },
+export type VenueAttendanceBounds = {
+  min: number;
+  max: number;
+  step: number;
+  fallbackAttendance: number;
 };
+
+export const VENUES: Record<
+  VenueZoneId,
+  { name: string; short: string; city: string; attendance: VenueAttendanceBounds }
+> = {
+  181: {
+    name: "Barclays Center",
+    short: "BARCLAYS",
+    city: "Brooklyn, NY",
+    attendance: {
+      min: 5000,
+      max: 19000,
+      step: 250,
+      fallbackAttendance: 16000,
+    },
+  },
+  93: {
+    name: "Citi Field",
+    short: "CITI FIELD",
+    city: "Queens, NY",
+    attendance: {
+      min: 15000,
+      max: 42000,
+      step: 500,
+      fallbackAttendance: 30500,
+    },
+  },
+};
+
+export const FALLBACK_SIMULATE_OPTIONS: SimulateOptions = {
+  event_types: {
+    "181": ["basketball", "concert", "family_show", "circus", "comedy"],
+    "93": ["baseball", "concert"],
+  },
+};
+
+export function clampAttendanceForVenue(
+  venueZoneId: VenueZoneId,
+  value: number | null | undefined,
+): number {
+  const { min, max, step, fallbackAttendance } = VENUES[venueZoneId].attendance;
+  if (value == null || !Number.isFinite(value)) return fallbackAttendance;
+  const clamped = Math.min(max, Math.max(min, value));
+  const snapped = min + Math.round((clamped - min) / step) * step;
+  return Math.min(max, Math.max(min, snapped));
+}
 
 export function getVenueName(venueZoneId: number): string {
   return VENUES[venueZoneId as VenueZoneId]?.name ?? `Zone ${venueZoneId}`;

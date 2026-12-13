@@ -19,7 +19,9 @@ import {
 import {
   apiGet,
   apiPost,
+  clampAttendanceForVenue,
   DemandBucket,
+  FALLBACK_SIMULATE_OPTIONS,
   formatClock,
   formatDate,
   formatOffset,
@@ -280,22 +282,27 @@ function SimMetricChart({
   );
 }
 
-function SimulationForm({ options, preset, result, simulatedVenueId, resultError, busy, onSubmit, onReset }: { options: SimulateOptions | null; preset: ScenarioPresetPayload | null; result: SimulationResponse | null; simulatedVenueId: VenueZoneId; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: boolean }) => Promise<string | null>; onReset: () => void }) {
-  const [venueId, setVenueId] = useState<VenueZoneId>(preset?.venue_zone_id ?? DEFAULT_SIM_VENUE);
+function SimulationForm({ options, preset, result, simulatedVenueId, resultError, busy, onSubmit, onReset }: { options: SimulateOptions; preset: ScenarioPresetPayload | null; result: SimulationResponse | null; simulatedVenueId: VenueZoneId; resultError: string; busy: boolean; onSubmit: (payload: { venue_zone_id: VenueZoneId; event_type: string; estimated_event_end: string; attendance: number | null; rain: boolean }) => Promise<string | null>; onReset: () => void }) {
+  const initialVenue: VenueZoneId = preset?.venue_zone_id ?? DEFAULT_SIM_VENUE;
+  const [venueId, setVenueId] = useState<VenueZoneId>(initialVenue);
   const [eventType, setEventType] = useState(preset?.event_type ?? "");
   const [eventEnd, setEventEnd] = useState(preset?.estimated_event_end ?? DEFAULT_SIM_END);
-  const [attendance, setAttendance] = useState(preset?.attendance != null ? String(preset.attendance) : "");
+  const [attendance, setAttendance] = useState<number>(() =>
+    clampAttendanceForVenue(initialVenue, preset?.attendance),
+  );
   const [rain, setRain] = useState(preset?.rain ?? false);
   const [simPersona, setSimPersona] = useState<"rider" | "driver">("rider");
   const [formError, setFormError] = useState("");
-  const eventTypes = options?.event_types[String(venueId)] ?? [];
+  const eventTypes = options.event_types[String(venueId)] ?? [];
+  const attendanceBounds = VENUES[venueId].attendance;
+  const capacityPct = Math.round((attendance / attendanceBounds.max) * 100);
 
   useEffect(() => {
     if (!preset) return;
     setVenueId(preset.venue_zone_id);
     setEventType(preset.event_type);
     setEventEnd(preset.estimated_event_end);
-    setAttendance(preset.attendance != null ? String(preset.attendance) : "");
+    setAttendance(clampAttendanceForVenue(preset.venue_zone_id, preset.attendance));
     setRain(preset.rain);
     setFormError("");
   }, [preset]);
@@ -304,12 +311,18 @@ function SimulationForm({ options, preset, result, simulatedVenueId, resultError
     if (eventTypes.length && !eventTypes.includes(eventType)) setEventType(eventTypes[0]);
   }, [eventTypes, eventType]);
 
+  function handleVenueChange(nextVenueId: VenueZoneId) {
+    setVenueId(nextVenueId);
+    setAttendance(VENUES[nextVenueId].attendance.fallbackAttendance);
+    setFormError("");
+  }
+
   function handleReset() {
-    const defaultTypes = options?.event_types[String(DEFAULT_SIM_VENUE)] ?? [];
+    const defaultTypes = options.event_types[String(DEFAULT_SIM_VENUE)] ?? [];
     setVenueId(DEFAULT_SIM_VENUE);
     setEventType(defaultTypes[0] ?? "");
     setEventEnd(DEFAULT_SIM_END);
-    setAttendance("");
+    setAttendance(VENUES[DEFAULT_SIM_VENUE].attendance.fallbackAttendance);
     setRain(false);
     setFormError("");
     onReset();
@@ -318,11 +331,13 @@ function SimulationForm({ options, preset, result, simulatedVenueId, resultError
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError("");
+    const clampedAttendance = clampAttendanceForVenue(venueId, attendance);
+    setAttendance(clampedAttendance);
     const errorMessage = await onSubmit({
       venue_zone_id: venueId,
       event_type: eventType,
       estimated_event_end: eventEnd,
-      attendance: attendance.trim() ? Number(attendance) : null,
+      attendance: clampedAttendance,
       rain,
     });
     if (errorMessage) setFormError(errorMessage);
@@ -330,16 +345,45 @@ function SimulationForm({ options, preset, result, simulatedVenueId, resultError
 
   return <div className="sim-layout">
     <form className="sim-form" onSubmit={submit}>
-      <div className="sim-form-intro"><span className="eyebrow"><Icon name="spark" size={14}/> SCENARIO BUILDER</span><h2>Test a what-if event.</h2><p>Set a venue and event end time. Leave any other field blank to use the backend’s default.</p></div>
+      <div className="sim-form-intro"><span className="eyebrow"><Icon name="spark" size={14}/> SCENARIO BUILDER</span><h2>Test a what-if event.</h2><p>Set a venue, event end time, and expected attendance to simulate demand, passenger fares, and driver payouts.</p></div>
       <div className="form-grid">
-        <label className="field span-2"><span>VENUE</span><select value={venueId} onChange={(event) => {setVenueId(Number(event.target.value) as VenueZoneId); setFormError("");}}><option value={93}>Citi Field · Queens</option><option value={181}>Barclays Center · Brooklyn</option></select><small>Forecast covers the complete venue catchment.</small></label>
+        <label className="field span-2"><span>VENUE</span><select value={venueId} onChange={(event) => handleVenueChange(Number(event.target.value) as VenueZoneId)}><option value={93}>Citi Field · Queens</option><option value={181}>Barclays Center · Brooklyn</option></select><small>Forecast covers the complete venue catchment.</small></label>
         <label className="field"><span>EVENT TYPE</span><select value={eventType} onChange={(event) => setEventType(event.target.value)} disabled={!eventTypes.length}>{eventTypes.map((type) => <option key={type} value={type}>{type.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase())}</option>)}</select></label>
         <label className="field"><span>ESTIMATED EVENT END <b>REQUIRED</b></span><input type="datetime-local" required value={eventEnd} onChange={(event) => setEventEnd(event.target.value)}/><small>Use New York local time.</small></label>
-        <label className="field"><span>ATTENDANCE <em>OPTIONAL</em></span><input type="number" min="1" max={venueId === 181 ? 19000 : 42000} placeholder="Use model default" value={attendance} onChange={(event) => setAttendance(event.target.value)}/></label>
-        <div className="field"><span>RAIN</span><div className="venue-switch" role="group" aria-label="Rain">{([false, true] as const).map((value) => <button key={String(value)} type="button" aria-pressed={rain === value} className={rain === value ? "venue-selected" : ""} onClick={() => setRain(value)}>{value ? "Raining" : "Not raining"}</button>)}</div></div>
+        <div className="field span-2 attendance-field">
+          <div className="attendance-head">
+            <label htmlFor="scenario-attendance-slider">EXPECTED ATTENDANCE</label>
+            <div className="attendance-readout" aria-live="polite">
+              <strong>{attendance.toLocaleString()}</strong>
+              <span>{capacityPct}% capacity</span>
+            </div>
+          </div>
+          <input
+            id="scenario-attendance-slider"
+            className="attendance-range"
+            type="range"
+            min={attendanceBounds.min}
+            max={attendanceBounds.max}
+            step={attendanceBounds.step}
+            value={attendance}
+            onChange={(event) => setAttendance(Number(event.target.value))}
+          />
+          <div className="attendance-scale">
+            <span>{attendanceBounds.min.toLocaleString()}</span>
+            <button
+              type="button"
+              className="attendance-typical-btn"
+              onClick={() => setAttendance(attendanceBounds.fallbackAttendance)}
+            >
+              Typical: {attendanceBounds.fallbackAttendance.toLocaleString()}
+            </button>
+            <span>{attendanceBounds.max.toLocaleString()} max</span>
+          </div>
+        </div>
+        <div className="field span-2"><span>RAIN</span><div className="venue-switch" role="group" aria-label="Rain">{([false, true] as const).map((value) => <button key={String(value)} type="button" aria-pressed={rain === value} className={rain === value ? "venue-selected" : ""} onClick={() => setRain(value)}>{value ? "Raining" : "Not raining"}</button>)}</div></div>
       </div>
       {formError && <div className="inline-error" role="alert">{formError}</div>}
-      <div className="sim-submit-row"><span><Icon name="info" size={15}/> Missing optional values fall back automatically.</span><div className="sim-actions"><button type="button" className="secondary-button" onClick={handleReset}>Reset</button><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div></div>
+      <div className="sim-submit-row"><span><Icon name="info" size={15}/> Temperature uses venue–month medians automatically.</span><div className="sim-actions"><button type="button" className="secondary-button" onClick={handleReset}>Reset</button><button type="submit" className="primary-button" disabled={busy || !eventTypes.length}>{busy ? "Running…" : "Generate forecast"}<Icon name="arrow" size={16}/></button></div></div>
     </form>
     <div className="sim-result">
       <div className="sim-result-head">
@@ -551,7 +595,7 @@ export default function DashboardPage() {
   const pendingInspectRef = useRef<{ venueZoneId: VenueZoneId; eventType: string; eventId?: string } | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [buckets, setBuckets] = useState<DemandBucket[]>([]);
-  const [options, setOptions] = useState<SimulateOptions | null>(null);
+  const [options, setOptions] = useState<SimulateOptions>(FALLBACK_SIMULATE_OPTIONS);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [curveLoading, setCurveLoading] = useState(false);
   const [eventsError, setEventsError] = useState("");
@@ -571,7 +615,7 @@ export default function DashboardPage() {
         apiGet<SimulateOptions>("simulate/options"),
       ]);
       setOptions(nextOptions);
-    } catch { setOptions(null); }
+    } catch { setOptions(FALLBACK_SIMULATE_OPTIONS); }
   }, []);
 
   const loadEvents = useCallback(async () => {
