@@ -255,3 +255,4 @@ a.drawer-item{text-decoration:none;color:inherit}
   .topbar{height:56px}
   .history-map-frame,.rider-map-panel .history-map-frame{height:240px}
 }
+.sim-samples{flex-wrap:wrap;margin-top:14px}
