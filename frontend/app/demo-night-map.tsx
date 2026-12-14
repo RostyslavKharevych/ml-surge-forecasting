@@ -9,6 +9,7 @@ export type DemoNightZoneMeta = {
   zone_id: number;
   name: string;
   role: "primary" | "spillover";
+  weight: number;
   walk_note: string;
   walk_minutes: number;
   egress_share: number;
@@ -320,7 +321,11 @@ export default function DemoNightMap({
         pathLayer.bringToFront();
       }
 
-      const roleLabel = isPrimary ? "Primary Exit · Empire State Bldg" : "Spillover Walk Zone";
+      const meta = zoneMetaById[zid];
+      const weightTag = meta ? ` (w=${meta.weight.toFixed(1)})` : "";
+      const roleLabel = isPrimary
+        ? `Primary Exit · Empire State Bldg${weightTag}`
+        : `Spillover Walk Zone${weightTag}`;
       const savingsText =
         !isPrimary && fare !== null && primaryFare !== null
           ? primaryFare > fare
@@ -334,7 +339,7 @@ export default function DemoNightMap({
         pathLayer.bindTooltip(tooltipHtml, { sticky: true, direction: "top" });
       }
     });
-  }, [activeBucket, primaryZoneId, minFare, maxFare, maxCount, selectedZone, mode]);
+  }, [activeBucket, primaryZoneId, minFare, maxFare, maxCount, selectedZone, mode, zoneMetaById]);
 
   if (error) {
     return (
@@ -507,8 +512,8 @@ export default function DemoNightMap({
             {Math.round(maxCount)} pickups/15m <i />
           </>
         )}
-        <span className="legend-zone-box legend-primary" />Empire State Exit ({primaryZoneId}) <i />
-        <span className="legend-zone-box legend-spillover" />Spillover Zones (100, 161, 170)
+        <span className="legend-zone-box legend-primary" />Empire State Exit ({primaryZoneId} · w=1.0) <i />
+        <span className="legend-zone-box legend-spillover" />Spillover Zones (186 &amp; 100 · w=0.6, 170 · w=0.2)
       </div>
 
       <div className="table-scroll">
@@ -516,6 +521,7 @@ export default function DemoNightMap({
           <thead>
             <tr>
               <th>ZONE</th>
+              <th>WEIGHT</th>
               <th>WALK CONTEXT</th>
               <th>MEDIAN FARE</th>
               <th>VS. ZONE {primaryZoneId}</th>
@@ -541,6 +547,7 @@ export default function DemoNightMap({
                   <td>
                     {z.zone_id} · {z.name}
                   </td>
+                  <td>{z.weight.toFixed(1)}</td>
                   <td>{z.walk_note}</td>
                   <td>
                     <strong>{formatCurrency(zp?.simulated_fare)}</strong>

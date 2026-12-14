@@ -10,6 +10,7 @@ import DemoNightMap, {
 } from "./demo-night-map";
 
 type RawZoneBucket = {
+  weight: number;
   baseline_pickups: number;
   simulated_pickups_250: number;
   delta_pickups_250: number;
@@ -796,9 +797,10 @@ export default function DemoNightView() {
           <strong>Methodology:</strong> Historical Monday evening baseline computed from{" "}
           <code>{meta.tlc_source_file}</code> ({meta.monday_count} December Mondays:{" "}
           {meta.monday_dates.join(", ")}; {meta.total_clean_evening_trips.toLocaleString()} clean
-          HVFHV trips across Zones 164, 161, 100, and 170). The {meta.exit_label} Demo Night exit
-          wave is a standalone client-side simulation layered on top of real Midtown TLC baselines
-          and does not modify the Barclays Center / Citi Field LightGBM production pipeline.
+          HVFHV trips across Zones 164 [w=1.0], 186 [w=0.6], 100 [w=0.6], and 170 [w=0.2]). The{" "}
+          {meta.exit_label} Demo Night exit wave is a standalone client-side simulation layered on
+          top of real Midtown TLC baselines and does not modify the Barclays Center / Citi Field
+          LightGBM production pipeline.
         </div>
       </section>
     </div>

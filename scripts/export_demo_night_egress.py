@@ -3,8 +3,9 @@
 Reads a December NYC TLC HVFHV Parquet file (prefers 2025-12, falls back to 2024-12),
 downloading only `fhvhv_tripdata_2025-12.parquet` to `data/raw/` if missing locally.
 Filters trips for Mondays in December between 6:30 PM and 10:30 PM (16 x 15-minute buckets)
-originating in Zone 164 (Midtown South / Empire State Building) and neighboring spillover
-zones (161 Midtown Center, 100 Garment District, 170 Murray Hill).
+originating in Zone 164 (Midtown South / Empire State Building, weight=1.0) and neighboring
+spillover zones (186 Penn Station / Madison Sq West [0.6], 100 Garment District [0.6],
+170 Murray Hill [0.2]).
 
 Exports a compact static JSON payload to `frontend/src/data/demo_night_egress.json`.
 """
@@ -26,7 +27,7 @@ DEFAULT_OUTPUT = PROJECT_ROOT / "frontend" / "src" / "data" / "demo_night_egress
 TLC_BASE_URL = "https://d37ci6vzurychx.cloudfront.net/trip-data"
 
 PRIMARY_ZONE = 164
-SPILLOVER_ZONES = [161, 100, 170]
+SPILLOVER_ZONES = [186, 100, 170]
 TARGET_ZONES = [PRIMARY_ZONE, *SPILLOVER_ZONES]
 
 ZONE_META: dict[int, dict[str, Any]] = {
@@ -34,37 +35,41 @@ ZONE_META: dict[int, dict[str, Any]] = {
         "zone_id": 164,
         "name": "Midtown South",
         "role": "primary",
+        "weight": 1.0,
         "walk_note": "Empire State Building front door (350 Fifth Ave / 34th St)",
         "walk_minutes": 0,
-        "egress_share": 0.78,
+        "egress_share": 0.60,
         "fare_spillover_factor": 1.0,
+    },
+    186: {
+        "zone_id": 186,
+        "name": "Penn Station / Madison Sq West",
+        "role": "spillover",
+        "weight": 0.6,
+        "walk_note": "West along 34th St toward Penn Station (~4 min walk)",
+        "walk_minutes": 4,
+        "egress_share": 0.18,
+        "fare_spillover_factor": 0.40,
     },
     100: {
         "zone_id": 100,
         "name": "Garment District",
         "role": "spillover",
-        "walk_note": "West past 6th Ave / Herald Sq (~4 min walk)",
+        "weight": 0.6,
+        "walk_note": "Northwest past 6th Ave / Herald Sq (~4 min walk)",
         "walk_minutes": 4,
-        "egress_share": 0.09,
-        "fare_spillover_factor": 0.28,
+        "egress_share": 0.17,
+        "fare_spillover_factor": 0.40,
     },
     170: {
         "zone_id": 170,
         "name": "Murray Hill",
         "role": "spillover",
+        "weight": 0.2,
         "walk_note": "East toward Park / Lexington Ave (~5 min walk)",
         "walk_minutes": 5,
-        "egress_share": 0.08,
-        "fare_spillover_factor": 0.26,
-    },
-    161: {
-        "zone_id": 161,
-        "name": "Midtown Center",
-        "role": "spillover",
-        "walk_note": "North past 39th St / Bryant Park (~6 min walk)",
-        "walk_minutes": 6,
         "egress_share": 0.05,
-        "fare_spillover_factor": 0.22,
+        "fare_spillover_factor": 0.15,
     },
 }
 
@@ -256,21 +261,29 @@ def build_payload(window_df: pd.DataFrame, ym: str, monday_dates: list[str], sou
         primary_sim_pay = primary_base_pay + primary_fare_delta * DRIVER_PAY_PASSTHROUGH
 
         zones_map: dict[str, Any] = {}
+        weighted_base_pickups = 0.0
+        weighted_sim_pickups = 0.0
         for zid in TARGET_ZONES:
             meta = ZONE_META[zid]
+            weight = float(meta["weight"])
             z_stats = lookup.get((slot, zid), {"pickups": 0.0, "median_fare": 0.0, "median_driver_pay": 0.0, "sample_trips": 0})
             z_base_pickups = float(z_stats["pickups"])
             z_base_fare = float(z_stats["median_fare"])
             z_base_pay = float(z_stats["median_driver_pay"])
 
             z_delta_pickups = total_ref_trips * wave_weight * float(meta["egress_share"])
+            z_sim_pickups = z_base_pickups + z_delta_pickups
             z_fare_surge_pct = PEAK_FARE_SURGE_AT_REF * wave_intensity * float(meta["fare_spillover_factor"])
             z_sim_fare = z_base_fare * (1.0 + z_fare_surge_pct)
             z_sim_pay = z_base_pay + (z_sim_fare - z_base_fare) * DRIVER_PAY_PASSTHROUGH
 
+            weighted_base_pickups += z_base_pickups * weight
+            weighted_sim_pickups += z_sim_pickups * weight
+
             zones_map[str(zid)] = {
+                "weight": weight,
                 "baseline_pickups": round(z_base_pickups, 1),
-                "simulated_pickups_250": round(z_base_pickups + z_delta_pickups, 1),
+                "simulated_pickups_250": round(z_sim_pickups, 1),
                 "delta_pickups_250": round(z_delta_pickups, 1),
                 "baseline_median_fare": round(z_base_fare, 2),
                 "simulated_median_fare_250": round(z_sim_fare, 2),
@@ -289,6 +302,8 @@ def build_payload(window_df: pd.DataFrame, ym: str, monday_dates: list[str], sou
                 "baseline_pickups": round(primary_base_pickups, 1),
                 "simulated_pickups_250": round(primary_base_pickups + primary_delta_pickups, 1),
                 "delta_pickups_250": round(primary_delta_pickups, 1),
+                "catchment_weighted_baseline_pickups": round(weighted_base_pickups, 1),
+                "catchment_weighted_simulated_pickups_250": round(weighted_sim_pickups, 1),
                 "baseline_median_fare": round(primary_base_fare, 2),
                 "simulated_median_fare_250": round(primary_sim_fare, 2),
                 "baseline_median_driver_pay": round(primary_base_pay, 2),

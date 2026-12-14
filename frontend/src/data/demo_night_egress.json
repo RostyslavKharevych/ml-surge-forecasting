@@ -19,7 +19,7 @@
       "2025-12-29"
     ],
     "monday_count": 5,
-    "total_clean_evening_trips": 31783,
+    "total_clean_evening_trips": 21872,
     "window_label": "6:30 PM \u2013 10:30 PM",
     "exit_slot": "20:30",
     "exit_label": "8:30 PM",
@@ -39,37 +39,41 @@
       "zone_id": 164,
       "name": "Midtown South",
       "role": "primary",
+      "weight": 1.0,
       "walk_note": "Empire State Building front door (350 Fifth Ave / 34th St)",
       "walk_minutes": 0,
-      "egress_share": 0.78,
+      "egress_share": 0.6,
       "fare_spillover_factor": 1.0
     },
     {
-      "zone_id": 161,
-      "name": "Midtown Center",
+      "zone_id": 186,
+      "name": "Penn Station / Madison Sq West",
       "role": "spillover",
-      "walk_note": "North past 39th St / Bryant Park (~6 min walk)",
-      "walk_minutes": 6,
-      "egress_share": 0.05,
-      "fare_spillover_factor": 0.22
+      "weight": 0.6,
+      "walk_note": "West along 34th St toward Penn Station (~4 min walk)",
+      "walk_minutes": 4,
+      "egress_share": 0.18,
+      "fare_spillover_factor": 0.4
     },
     {
       "zone_id": 100,
       "name": "Garment District",
       "role": "spillover",
-      "walk_note": "West past 6th Ave / Herald Sq (~4 min walk)",
+      "weight": 0.6,
+      "walk_note": "Northwest past 6th Ave / Herald Sq (~4 min walk)",
       "walk_minutes": 4,
-      "egress_share": 0.09,
-      "fare_spillover_factor": 0.28
+      "egress_share": 0.17,
+      "fare_spillover_factor": 0.4
     },
     {
       "zone_id": 170,
       "name": "Murray Hill",
       "role": "spillover",
+      "weight": 0.2,
       "walk_note": "East toward Park / Lexington Ave (~5 min walk)",
       "walk_minutes": 5,
-      "egress_share": 0.08,
-      "fare_spillover_factor": 0.26
+      "egress_share": 0.05,
+      "fare_spillover_factor": 0.15
     }
   ],
   "buckets": [
@@ -82,12 +86,15 @@
       "baseline_pickups": 90.4,
       "simulated_pickups_250": 90.4,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 172.2,
+      "catchment_weighted_simulated_pickups_250": 172.2,
       "baseline_median_fare": 26.9,
       "simulated_median_fare_250": 26.9,
       "baseline_median_driver_pay": 17.23,
       "simulated_median_driver_pay_250": 17.23,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 90.4,
           "simulated_pickups_250": 90.4,
           "delta_pickups_250": 0.0,
@@ -97,17 +104,19 @@
           "simulated_median_driver_pay_250": 17.23,
           "sample_trips": 452
         },
-        "161": {
-          "baseline_pickups": 133.2,
-          "simulated_pickups_250": 133.2,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 54.6,
+          "simulated_pickups_250": 54.6,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 35.35,
-          "simulated_median_fare_250": 35.35,
-          "baseline_median_driver_pay": 22.73,
-          "simulated_median_driver_pay_250": 22.73,
-          "sample_trips": 666
+          "baseline_median_fare": 25.21,
+          "simulated_median_fare_250": 25.21,
+          "baseline_median_driver_pay": 17.46,
+          "simulated_median_driver_pay_250": 17.46,
+          "sample_trips": 273
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 56.2,
           "simulated_pickups_250": 56.2,
           "delta_pickups_250": 0.0,
@@ -118,6 +127,7 @@
           "sample_trips": 281
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 76.8,
           "simulated_pickups_250": 76.8,
           "delta_pickups_250": 0.0,
@@ -138,12 +148,15 @@
       "baseline_pickups": 91.0,
       "simulated_pickups_250": 91.0,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 161.0,
+      "catchment_weighted_simulated_pickups_250": 161.0,
       "baseline_median_fare": 26.05,
       "simulated_median_fare_250": 26.05,
       "baseline_median_driver_pay": 17.65,
       "simulated_median_driver_pay_250": 17.65,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 91.0,
           "simulated_pickups_250": 91.0,
           "delta_pickups_250": 0.0,
@@ -153,17 +166,19 @@
           "simulated_median_driver_pay_250": 17.65,
           "sample_trips": 455
         },
-        "161": {
-          "baseline_pickups": 133.4,
-          "simulated_pickups_250": 133.4,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 47.0,
+          "simulated_pickups_250": 47.0,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 33.87,
-          "simulated_median_fare_250": 33.87,
-          "baseline_median_driver_pay": 21.52,
-          "simulated_median_driver_pay_250": 21.52,
-          "sample_trips": 667
+          "baseline_median_fare": 24.02,
+          "simulated_median_fare_250": 24.02,
+          "baseline_median_driver_pay": 17.33,
+          "simulated_median_driver_pay_250": 17.33,
+          "sample_trips": 235
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 45.2,
           "simulated_pickups_250": 45.2,
           "delta_pickups_250": 0.0,
@@ -174,6 +189,7 @@
           "sample_trips": 226
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 73.6,
           "simulated_pickups_250": 73.6,
           "delta_pickups_250": 0.0,
@@ -194,12 +210,15 @@
       "baseline_pickups": 103.2,
       "simulated_pickups_250": 103.2,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 178.1,
+      "catchment_weighted_simulated_pickups_250": 178.1,
       "baseline_median_fare": 24.07,
       "simulated_median_fare_250": 24.07,
       "baseline_median_driver_pay": 16.64,
       "simulated_median_driver_pay_250": 16.64,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 103.2,
           "simulated_pickups_250": 103.2,
           "delta_pickups_250": 0.0,
@@ -209,17 +228,19 @@
           "simulated_median_driver_pay_250": 16.64,
           "sample_trips": 516
         },
-        "161": {
-          "baseline_pickups": 147.8,
-          "simulated_pickups_250": 147.8,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 50.4,
+          "simulated_pickups_250": 50.4,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 33.38,
-          "simulated_median_fare_250": 33.38,
-          "baseline_median_driver_pay": 21.23,
-          "simulated_median_driver_pay_250": 21.23,
-          "sample_trips": 739
+          "baseline_median_fare": 22.24,
+          "simulated_median_fare_250": 22.24,
+          "baseline_median_driver_pay": 15.49,
+          "simulated_median_driver_pay_250": 15.49,
+          "sample_trips": 252
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 49.4,
           "simulated_pickups_250": 49.4,
           "delta_pickups_250": 0.0,
@@ -230,6 +251,7 @@
           "sample_trips": 247
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 75.0,
           "simulated_pickups_250": 75.0,
           "delta_pickups_250": 0.0,
@@ -250,12 +272,15 @@
       "baseline_pickups": 101.2,
       "simulated_pickups_250": 101.2,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 173.5,
+      "catchment_weighted_simulated_pickups_250": 173.5,
       "baseline_median_fare": 24.74,
       "simulated_median_fare_250": 24.74,
       "baseline_median_driver_pay": 17.43,
       "simulated_median_driver_pay_250": 17.43,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 101.2,
           "simulated_pickups_250": 101.2,
           "delta_pickups_250": 0.0,
@@ -265,17 +290,19 @@
           "simulated_median_driver_pay_250": 17.43,
           "sample_trips": 506
         },
-        "161": {
-          "baseline_pickups": 149.8,
-          "simulated_pickups_250": 149.8,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 48.2,
+          "simulated_pickups_250": 48.2,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 30.4,
-          "simulated_median_fare_250": 30.4,
-          "baseline_median_driver_pay": 19.95,
-          "simulated_median_driver_pay_250": 19.95,
-          "sample_trips": 749
+          "baseline_median_fare": 23.79,
+          "simulated_median_fare_250": 23.79,
+          "baseline_median_driver_pay": 17.06,
+          "simulated_median_driver_pay_250": 17.06,
+          "sample_trips": 241
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 49.6,
           "simulated_pickups_250": 49.6,
           "delta_pickups_250": 0.0,
@@ -286,6 +313,7 @@
           "sample_trips": 248
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 68.0,
           "simulated_pickups_250": 68.0,
           "delta_pickups_250": 0.0,
@@ -306,12 +334,15 @@
       "baseline_pickups": 96.0,
       "simulated_pickups_250": 96.0,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 170.6,
+      "catchment_weighted_simulated_pickups_250": 170.6,
       "baseline_median_fare": 22.7,
       "simulated_median_fare_250": 22.7,
       "baseline_median_driver_pay": 15.99,
       "simulated_median_driver_pay_250": 15.99,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 96.0,
           "simulated_pickups_250": 96.0,
           "delta_pickups_250": 0.0,
@@ -321,17 +352,19 @@
           "simulated_median_driver_pay_250": 15.99,
           "sample_trips": 480
         },
-        "161": {
-          "baseline_pickups": 161.8,
-          "simulated_pickups_250": 161.8,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 43.0,
+          "simulated_pickups_250": 43.0,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 33.3,
-          "simulated_median_fare_250": 33.3,
-          "baseline_median_driver_pay": 21.57,
-          "simulated_median_driver_pay_250": 21.57,
-          "sample_trips": 809
+          "baseline_median_fare": 23.24,
+          "simulated_median_fare_250": 23.24,
+          "baseline_median_driver_pay": 16.79,
+          "simulated_median_driver_pay_250": 16.79,
+          "sample_trips": 215
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 53.6,
           "simulated_pickups_250": 53.6,
           "delta_pickups_250": 0.0,
@@ -342,6 +375,7 @@
           "sample_trips": 268
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 83.4,
           "simulated_pickups_250": 83.4,
           "delta_pickups_250": 0.0,
@@ -362,12 +396,15 @@
       "baseline_pickups": 96.6,
       "simulated_pickups_250": 96.6,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 174.0,
+      "catchment_weighted_simulated_pickups_250": 174.0,
       "baseline_median_fare": 24.2,
       "simulated_median_fare_250": 24.2,
       "baseline_median_driver_pay": 16.94,
       "simulated_median_driver_pay_250": 16.94,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 96.6,
           "simulated_pickups_250": 96.6,
           "delta_pickups_250": 0.0,
@@ -377,17 +414,19 @@
           "simulated_median_driver_pay_250": 16.94,
           "sample_trips": 483
         },
-        "161": {
-          "baseline_pickups": 165.4,
-          "simulated_pickups_250": 165.4,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 50.0,
+          "simulated_pickups_250": 50.0,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 30.49,
-          "simulated_median_fare_250": 30.49,
-          "baseline_median_driver_pay": 19.48,
-          "simulated_median_driver_pay_250": 19.48,
-          "sample_trips": 827
+          "baseline_median_fare": 22.74,
+          "simulated_median_fare_250": 22.74,
+          "baseline_median_driver_pay": 15.95,
+          "simulated_median_driver_pay_250": 15.95,
+          "sample_trips": 250
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 55.2,
           "simulated_pickups_250": 55.2,
           "delta_pickups_250": 0.0,
@@ -398,6 +437,7 @@
           "sample_trips": 276
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 71.2,
           "simulated_pickups_250": 71.2,
           "delta_pickups_250": 0.0,
@@ -418,12 +458,15 @@
       "baseline_pickups": 99.4,
       "simulated_pickups_250": 99.4,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 179.3,
+      "catchment_weighted_simulated_pickups_250": 179.3,
       "baseline_median_fare": 26.56,
       "simulated_median_fare_250": 26.56,
       "baseline_median_driver_pay": 18.04,
       "simulated_median_driver_pay_250": 18.04,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 99.4,
           "simulated_pickups_250": 99.4,
           "delta_pickups_250": 0.0,
@@ -433,17 +476,19 @@
           "simulated_median_driver_pay_250": 18.04,
           "sample_trips": 497
         },
-        "161": {
-          "baseline_pickups": 226.0,
-          "simulated_pickups_250": 226.0,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 45.6,
+          "simulated_pickups_250": 45.6,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 33.25,
-          "simulated_median_fare_250": 33.25,
-          "baseline_median_driver_pay": 20.63,
-          "simulated_median_driver_pay_250": 20.63,
-          "sample_trips": 1130
+          "baseline_median_fare": 22.93,
+          "simulated_median_fare_250": 22.93,
+          "baseline_median_driver_pay": 15.98,
+          "simulated_median_driver_pay_250": 15.98,
+          "sample_trips": 228
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 61.0,
           "simulated_pickups_250": 61.0,
           "delta_pickups_250": 0.0,
@@ -454,6 +499,7 @@
           "sample_trips": 305
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 79.8,
           "simulated_pickups_250": 79.8,
           "delta_pickups_250": 0.0,
@@ -472,51 +518,57 @@
       "wave_weight": 0.1,
       "wave_intensity": 0.2778,
       "baseline_pickups": 99.6,
-      "simulated_pickups_250": 106.2,
-      "delta_pickups_250": 6.6,
+      "simulated_pickups_250": 104.7,
+      "delta_pickups_250": 5.1,
+      "catchment_weighted_baseline_pickups": 180.5,
+      "catchment_weighted_simulated_pickups_250": 187.5,
       "baseline_median_fare": 27.16,
       "simulated_median_fare_250": 28.52,
       "baseline_median_driver_pay": 17.98,
       "simulated_median_driver_pay_250": 18.99,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 99.6,
-          "simulated_pickups_250": 106.2,
-          "delta_pickups_250": 6.6,
+          "simulated_pickups_250": 104.7,
+          "delta_pickups_250": 5.1,
           "baseline_median_fare": 27.16,
           "simulated_median_fare_250": 28.52,
           "baseline_median_driver_pay": 17.98,
           "simulated_median_driver_pay_250": 18.99,
           "sample_trips": 498
         },
-        "161": {
-          "baseline_pickups": 198.4,
-          "simulated_pickups_250": 198.8,
-          "delta_pickups_250": 0.4,
-          "baseline_median_fare": 36.64,
-          "simulated_median_fare_250": 37.05,
-          "baseline_median_driver_pay": 22.08,
-          "simulated_median_driver_pay_250": 22.38,
-          "sample_trips": 992
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 49.8,
+          "simulated_pickups_250": 51.3,
+          "delta_pickups_250": 1.5,
+          "baseline_median_fare": 25.6,
+          "simulated_median_fare_250": 26.11,
+          "baseline_median_driver_pay": 18.56,
+          "simulated_median_driver_pay_250": 18.94,
+          "sample_trips": 249
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 60.8,
-          "simulated_pickups_250": 61.6,
-          "delta_pickups_250": 0.8,
+          "simulated_pickups_250": 62.2,
+          "delta_pickups_250": 1.4,
           "baseline_median_fare": 28.2,
-          "simulated_median_fare_250": 28.59,
+          "simulated_median_fare_250": 28.76,
           "baseline_median_driver_pay": 21.3,
-          "simulated_median_driver_pay_250": 21.59,
+          "simulated_median_driver_pay_250": 21.72,
           "sample_trips": 304
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 72.8,
-          "simulated_pickups_250": 73.5,
-          "delta_pickups_250": 0.7,
+          "simulated_pickups_250": 73.2,
+          "delta_pickups_250": 0.4,
           "baseline_median_fare": 22.02,
-          "simulated_median_fare_250": 22.3,
+          "simulated_median_fare_250": 22.18,
           "baseline_median_driver_pay": 15.39,
-          "simulated_median_driver_pay_250": 15.6,
+          "simulated_median_driver_pay_250": 15.51,
           "sample_trips": 364
         }
       }
@@ -528,51 +580,57 @@
       "wave_weight": 0.36,
       "wave_intensity": 1.0,
       "baseline_pickups": 105.4,
-      "simulated_pickups_250": 129.3,
-      "delta_pickups_250": 23.9,
+      "simulated_pickups_250": 123.8,
+      "delta_pickups_250": 18.4,
+      "catchment_weighted_baseline_pickups": 187.3,
+      "catchment_weighted_simulated_pickups_250": 212.4,
       "baseline_median_fare": 26.41,
       "simulated_median_fare_250": 31.16,
       "baseline_median_driver_pay": 18.41,
       "simulated_median_driver_pay_250": 21.93,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 105.4,
-          "simulated_pickups_250": 129.3,
-          "delta_pickups_250": 23.9,
+          "simulated_pickups_250": 123.8,
+          "delta_pickups_250": 18.4,
           "baseline_median_fare": 26.41,
           "simulated_median_fare_250": 31.16,
           "baseline_median_driver_pay": 18.41,
           "simulated_median_driver_pay_250": 21.93,
           "sample_trips": 527
         },
-        "161": {
-          "baseline_pickups": 192.8,
-          "simulated_pickups_250": 194.3,
-          "delta_pickups_250": 1.5,
-          "baseline_median_fare": 35.73,
-          "simulated_median_fare_250": 37.15,
-          "baseline_median_driver_pay": 21.79,
-          "simulated_median_driver_pay_250": 22.84,
-          "sample_trips": 964
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 57.8,
+          "simulated_pickups_250": 63.3,
+          "delta_pickups_250": 5.5,
+          "baseline_median_fare": 24.75,
+          "simulated_median_fare_250": 26.53,
+          "baseline_median_driver_pay": 16.4,
+          "simulated_median_driver_pay_250": 17.72,
+          "sample_trips": 289
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 53.2,
-          "simulated_pickups_250": 56.0,
-          "delta_pickups_250": 2.8,
+          "simulated_pickups_250": 58.4,
+          "delta_pickups_250": 5.2,
           "baseline_median_fare": 31.63,
-          "simulated_median_fare_250": 33.23,
+          "simulated_median_fare_250": 33.91,
           "baseline_median_driver_pay": 22.35,
-          "simulated_median_driver_pay_250": 23.53,
+          "simulated_median_driver_pay_250": 24.04,
           "sample_trips": 266
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 76.4,
-          "simulated_pickups_250": 78.8,
-          "delta_pickups_250": 2.4,
+          "simulated_pickups_250": 77.9,
+          "delta_pickups_250": 1.5,
           "baseline_median_fare": 21.87,
-          "simulated_median_fare_250": 22.89,
+          "simulated_median_fare_250": 22.46,
           "baseline_median_driver_pay": 16.2,
-          "simulated_median_driver_pay_250": 16.96,
+          "simulated_median_driver_pay_250": 16.64,
           "sample_trips": 382
         }
       }
@@ -584,51 +642,57 @@
       "wave_weight": 0.3,
       "wave_intensity": 0.8333,
       "baseline_pickups": 104.8,
-      "simulated_pickups_250": 124.7,
-      "delta_pickups_250": 19.9,
+      "simulated_pickups_250": 120.1,
+      "delta_pickups_250": 15.3,
+      "catchment_weighted_baseline_pickups": 182.2,
+      "catchment_weighted_simulated_pickups_250": 203.1,
       "baseline_median_fare": 28.29,
       "simulated_median_fare_250": 32.53,
       "baseline_median_driver_pay": 18.42,
       "simulated_median_driver_pay_250": 21.56,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 104.8,
-          "simulated_pickups_250": 124.7,
-          "delta_pickups_250": 19.9,
+          "simulated_pickups_250": 120.1,
+          "delta_pickups_250": 15.3,
           "baseline_median_fare": 28.29,
           "simulated_median_fare_250": 32.53,
           "baseline_median_driver_pay": 18.42,
           "simulated_median_driver_pay_250": 21.56,
           "sample_trips": 524
         },
-        "161": {
-          "baseline_pickups": 197.2,
-          "simulated_pickups_250": 198.5,
-          "delta_pickups_250": 1.3,
-          "baseline_median_fare": 38.32,
-          "simulated_median_fare_250": 39.58,
-          "baseline_median_driver_pay": 22.55,
-          "simulated_median_driver_pay_250": 23.49,
-          "sample_trips": 986
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 50.2,
+          "simulated_pickups_250": 54.8,
+          "delta_pickups_250": 4.6,
+          "baseline_median_fare": 28.99,
+          "simulated_median_fare_250": 30.73,
+          "baseline_median_driver_pay": 19.97,
+          "simulated_median_driver_pay_250": 21.26,
+          "sample_trips": 251
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 54.6,
-          "simulated_pickups_250": 56.9,
-          "delta_pickups_250": 2.3,
+          "simulated_pickups_250": 58.9,
+          "delta_pickups_250": 4.3,
           "baseline_median_fare": 31.63,
-          "simulated_median_fare_250": 32.96,
+          "simulated_median_fare_250": 33.53,
           "baseline_median_driver_pay": 22.11,
-          "simulated_median_driver_pay_250": 23.09,
+          "simulated_median_driver_pay_250": 23.51,
           "sample_trips": 273
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 72.8,
-          "simulated_pickups_250": 74.8,
-          "delta_pickups_250": 2.0,
+          "simulated_pickups_250": 74.1,
+          "delta_pickups_250": 1.3,
           "baseline_median_fare": 27.26,
-          "simulated_median_fare_250": 28.32,
+          "simulated_median_fare_250": 27.87,
           "baseline_median_driver_pay": 17.82,
-          "simulated_median_driver_pay_250": 18.61,
+          "simulated_median_driver_pay_250": 18.28,
           "sample_trips": 364
         }
       }
@@ -640,51 +704,57 @@
       "wave_weight": 0.15,
       "wave_intensity": 0.4167,
       "baseline_pickups": 94.0,
-      "simulated_pickups_250": 103.9,
-      "delta_pickups_250": 9.9,
+      "simulated_pickups_250": 101.7,
+      "delta_pickups_250": 7.6,
+      "catchment_weighted_baseline_pickups": 175.1,
+      "catchment_weighted_simulated_pickups_250": 185.5,
       "baseline_median_fare": 32.29,
       "simulated_median_fare_250": 34.71,
       "baseline_median_driver_pay": 22.26,
       "simulated_median_driver_pay_250": 24.05,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 94.0,
-          "simulated_pickups_250": 103.9,
-          "delta_pickups_250": 9.9,
+          "simulated_pickups_250": 101.7,
+          "delta_pickups_250": 7.6,
           "baseline_median_fare": 32.29,
           "simulated_median_fare_250": 34.71,
           "baseline_median_driver_pay": 22.26,
           "simulated_median_driver_pay_250": 24.05,
           "sample_trips": 470
         },
-        "161": {
-          "baseline_pickups": 227.8,
-          "simulated_pickups_250": 228.4,
-          "delta_pickups_250": 0.6,
-          "baseline_median_fare": 44.2,
-          "simulated_median_fare_250": 44.93,
-          "baseline_median_driver_pay": 26.12,
-          "simulated_median_driver_pay_250": 26.66,
-          "sample_trips": 1139
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 44.8,
+          "simulated_pickups_250": 47.1,
+          "delta_pickups_250": 2.3,
+          "baseline_median_fare": 28.39,
+          "simulated_median_fare_250": 29.24,
+          "baseline_median_driver_pay": 20.21,
+          "simulated_median_driver_pay_250": 20.84,
+          "sample_trips": 224
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 68.2,
-          "simulated_pickups_250": 69.3,
-          "delta_pickups_250": 1.1,
+          "simulated_pickups_250": 70.4,
+          "delta_pickups_250": 2.2,
           "baseline_median_fare": 35.14,
-          "simulated_median_fare_250": 35.88,
+          "simulated_median_fare_250": 36.19,
           "baseline_median_driver_pay": 23.8,
-          "simulated_median_driver_pay_250": 24.35,
+          "simulated_median_driver_pay_250": 24.58,
           "sample_trips": 341
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 66.4,
-          "simulated_pickups_250": 67.4,
-          "delta_pickups_250": 1.0,
+          "simulated_pickups_250": 67.0,
+          "delta_pickups_250": 0.6,
           "baseline_median_fare": 31.31,
-          "simulated_median_fare_250": 31.92,
+          "simulated_median_fare_250": 31.66,
           "baseline_median_driver_pay": 21.15,
-          "simulated_median_driver_pay_250": 21.6,
+          "simulated_median_driver_pay_250": 21.41,
           "sample_trips": 332
         }
       }
@@ -696,51 +766,57 @@
       "wave_weight": 0.06,
       "wave_intensity": 0.1667,
       "baseline_pickups": 97.6,
-      "simulated_pickups_250": 101.6,
-      "delta_pickups_250": 4.0,
+      "simulated_pickups_250": 100.7,
+      "delta_pickups_250": 3.1,
+      "catchment_weighted_baseline_pickups": 183.2,
+      "catchment_weighted_simulated_pickups_250": 187.4,
       "baseline_median_fare": 30.81,
       "simulated_median_fare_250": 31.73,
       "baseline_median_driver_pay": 20.4,
       "simulated_median_driver_pay_250": 21.08,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 97.6,
-          "simulated_pickups_250": 101.6,
-          "delta_pickups_250": 4.0,
+          "simulated_pickups_250": 100.7,
+          "delta_pickups_250": 3.1,
           "baseline_median_fare": 30.81,
           "simulated_median_fare_250": 31.73,
           "baseline_median_driver_pay": 20.4,
           "simulated_median_driver_pay_250": 21.08,
           "sample_trips": 488
         },
-        "161": {
-          "baseline_pickups": 195.4,
-          "simulated_pickups_250": 195.7,
-          "delta_pickups_250": 0.3,
-          "baseline_median_fare": 47.8,
-          "simulated_median_fare_250": 48.12,
-          "baseline_median_driver_pay": 27.76,
-          "simulated_median_driver_pay_250": 27.99,
-          "sample_trips": 977
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 62.4,
+          "simulated_pickups_250": 63.3,
+          "delta_pickups_250": 0.9,
+          "baseline_median_fare": 31.87,
+          "simulated_median_fare_250": 32.25,
+          "baseline_median_driver_pay": 21.97,
+          "simulated_median_driver_pay_250": 22.25,
+          "sample_trips": 312
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 58.6,
-          "simulated_pickups_250": 59.1,
-          "delta_pickups_250": 0.5,
+          "simulated_pickups_250": 59.5,
+          "delta_pickups_250": 0.9,
           "baseline_median_fare": 31.66,
-          "simulated_median_fare_250": 31.93,
+          "simulated_median_fare_250": 32.04,
           "baseline_median_driver_pay": 22.77,
-          "simulated_median_driver_pay_250": 22.97,
+          "simulated_median_driver_pay_250": 23.05,
           "sample_trips": 293
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 65.0,
-          "simulated_pickups_250": 65.4,
-          "delta_pickups_250": 0.4,
+          "simulated_pickups_250": 65.3,
+          "delta_pickups_250": 0.3,
           "baseline_median_fare": 28.63,
-          "simulated_median_fare_250": 28.85,
+          "simulated_median_fare_250": 28.76,
           "baseline_median_driver_pay": 18.83,
-          "simulated_median_driver_pay_250": 19.0,
+          "simulated_median_driver_pay_250": 18.93,
           "sample_trips": 325
         }
       }
@@ -752,51 +828,57 @@
       "wave_weight": 0.03,
       "wave_intensity": 0.0833,
       "baseline_pickups": 87.2,
-      "simulated_pickups_250": 89.2,
-      "delta_pickups_250": 2.0,
+      "simulated_pickups_250": 88.7,
+      "delta_pickups_250": 1.5,
+      "catchment_weighted_baseline_pickups": 169.5,
+      "catchment_weighted_simulated_pickups_250": 171.6,
       "baseline_median_fare": 31.47,
       "simulated_median_fare_250": 31.94,
       "baseline_median_driver_pay": 21.02,
       "simulated_median_driver_pay_250": 21.37,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 87.2,
-          "simulated_pickups_250": 89.2,
-          "delta_pickups_250": 2.0,
+          "simulated_pickups_250": 88.7,
+          "delta_pickups_250": 1.5,
           "baseline_median_fare": 31.47,
           "simulated_median_fare_250": 31.94,
           "baseline_median_driver_pay": 21.02,
           "simulated_median_driver_pay_250": 21.37,
           "sample_trips": 436
         },
-        "161": {
-          "baseline_pickups": 180.6,
-          "simulated_pickups_250": 180.7,
-          "delta_pickups_250": 0.1,
-          "baseline_median_fare": 45.11,
-          "simulated_median_fare_250": 45.26,
-          "baseline_median_driver_pay": 26.39,
-          "simulated_median_driver_pay_250": 26.5,
-          "sample_trips": 903
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 57.6,
+          "simulated_pickups_250": 58.1,
+          "delta_pickups_250": 0.5,
+          "baseline_median_fare": 45.78,
+          "simulated_median_fare_250": 46.06,
+          "baseline_median_driver_pay": 29.79,
+          "simulated_median_driver_pay_250": 29.99,
+          "sample_trips": 288
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 60.0,
-          "simulated_pickups_250": 60.2,
-          "delta_pickups_250": 0.2,
+          "simulated_pickups_250": 60.4,
+          "delta_pickups_250": 0.4,
           "baseline_median_fare": 40.75,
-          "simulated_median_fare_250": 40.93,
+          "simulated_median_fare_250": 41.0,
           "baseline_median_driver_pay": 27.37,
-          "simulated_median_driver_pay_250": 27.5,
+          "simulated_median_driver_pay_250": 27.55,
           "sample_trips": 300
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 58.8,
-          "simulated_pickups_250": 59.0,
-          "delta_pickups_250": 0.2,
+          "simulated_pickups_250": 58.9,
+          "delta_pickups_250": 0.1,
           "baseline_median_fare": 29.89,
-          "simulated_median_fare_250": 30.0,
+          "simulated_median_fare_250": 29.95,
           "baseline_median_driver_pay": 18.89,
-          "simulated_median_driver_pay_250": 18.98,
+          "simulated_median_driver_pay_250": 18.94,
           "sample_trips": 294
         }
       }
@@ -810,12 +892,15 @@
       "baseline_pickups": 103.0,
       "simulated_pickups_250": 103.0,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 171.8,
+      "catchment_weighted_simulated_pickups_250": 171.8,
       "baseline_median_fare": 32.49,
       "simulated_median_fare_250": 32.49,
       "baseline_median_driver_pay": 21.48,
       "simulated_median_driver_pay_250": 21.48,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 103.0,
           "simulated_pickups_250": 103.0,
           "delta_pickups_250": 0.0,
@@ -825,17 +910,19 @@
           "simulated_median_driver_pay_250": 21.48,
           "sample_trips": 515
         },
-        "161": {
-          "baseline_pickups": 187.0,
-          "simulated_pickups_250": 187.0,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 42.2,
+          "simulated_pickups_250": 42.2,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 43.16,
-          "simulated_median_fare_250": 43.16,
-          "baseline_median_driver_pay": 25.51,
-          "simulated_median_driver_pay_250": 25.51,
-          "sample_trips": 935
+          "baseline_median_fare": 42.29,
+          "simulated_median_fare_250": 42.29,
+          "baseline_median_driver_pay": 27.61,
+          "simulated_median_driver_pay_250": 27.61,
+          "sample_trips": 211
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 53.0,
           "simulated_pickups_250": 53.0,
           "delta_pickups_250": 0.0,
@@ -846,6 +933,7 @@
           "sample_trips": 265
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 58.4,
           "simulated_pickups_250": 58.4,
           "delta_pickups_250": 0.0,
@@ -866,12 +954,15 @@
       "baseline_pickups": 93.0,
       "simulated_pickups_250": 93.0,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 173.4,
+      "catchment_weighted_simulated_pickups_250": 173.4,
       "baseline_median_fare": 30.22,
       "simulated_median_fare_250": 30.22,
       "baseline_median_driver_pay": 19.29,
       "simulated_median_driver_pay_250": 19.29,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 93.0,
           "simulated_pickups_250": 93.0,
           "delta_pickups_250": 0.0,
@@ -881,17 +972,19 @@
           "simulated_median_driver_pay_250": 19.29,
           "sample_trips": 465
         },
-        "161": {
-          "baseline_pickups": 158.2,
-          "simulated_pickups_250": 158.2,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 58.6,
+          "simulated_pickups_250": 58.6,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 39.12,
-          "simulated_median_fare_250": 39.12,
-          "baseline_median_driver_pay": 23.82,
-          "simulated_median_driver_pay_250": 23.82,
-          "sample_trips": 791
+          "baseline_median_fare": 33.6,
+          "simulated_median_fare_250": 33.6,
+          "baseline_median_driver_pay": 24.39,
+          "simulated_median_driver_pay_250": 24.39,
+          "sample_trips": 293
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 54.2,
           "simulated_pickups_250": 54.2,
           "delta_pickups_250": 0.0,
@@ -902,6 +995,7 @@
           "sample_trips": 271
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 63.8,
           "simulated_pickups_250": 63.8,
           "delta_pickups_250": 0.0,
@@ -922,12 +1016,15 @@
       "baseline_pickups": 87.8,
       "simulated_pickups_250": 87.8,
       "delta_pickups_250": 0.0,
+      "catchment_weighted_baseline_pickups": 164.8,
+      "catchment_weighted_simulated_pickups_250": 164.8,
       "baseline_median_fare": 29.03,
       "simulated_median_fare_250": 29.03,
       "baseline_median_driver_pay": 19.44,
       "simulated_median_driver_pay_250": 19.44,
       "zones": {
         "164": {
+          "weight": 1.0,
           "baseline_pickups": 87.8,
           "simulated_pickups_250": 87.8,
           "delta_pickups_250": 0.0,
@@ -937,17 +1034,19 @@
           "simulated_median_driver_pay_250": 19.44,
           "sample_trips": 439
         },
-        "161": {
-          "baseline_pickups": 141.2,
-          "simulated_pickups_250": 141.2,
+        "186": {
+          "weight": 0.6,
+          "baseline_pickups": 51.6,
+          "simulated_pickups_250": 51.6,
           "delta_pickups_250": 0.0,
-          "baseline_median_fare": 36.09,
-          "simulated_median_fare_250": 36.09,
-          "baseline_median_driver_pay": 22.32,
-          "simulated_median_driver_pay_250": 22.32,
-          "sample_trips": 706
+          "baseline_median_fare": 32.2,
+          "simulated_median_fare_250": 32.2,
+          "baseline_median_driver_pay": 22.66,
+          "simulated_median_driver_pay_250": 22.66,
+          "sample_trips": 258
         },
         "100": {
+          "weight": 0.6,
           "baseline_pickups": 57.4,
           "simulated_pickups_250": 57.4,
           "delta_pickups_250": 0.0,
@@ -958,6 +1057,7 @@
           "sample_trips": 287
         },
         "170": {
+          "weight": 0.2,
           "baseline_pickups": 58.0,
           "simulated_pickups_250": 58.0,
           "delta_pickups_250": 0.0,
