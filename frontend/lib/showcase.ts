@@ -263,6 +263,122 @@ export function formatSurgeTag(pct: number): string {
   return `+${pct}%`;
 }
 
+export function computeZoomedYDomain(
+  values: number[],
+  { isCurrency = false, intervals = 4 }: { isCurrency?: boolean; intervals?: number } = {},
+): { yMin: number; yMax: number; ticks: number[] } {
+  const finite = values.filter((v) => Number.isFinite(v));
+  if (!finite.length) {
+    const yMax = isCurrency ? 40 : 100;
+    const step = yMax / intervals;
+    return {
+      yMin: 0,
+      yMax,
+      ticks: Array.from({ length: intervals + 1 }, (_, i) => Math.round(i * step)),
+    };
+  }
+  const rawMin = Math.min(...finite);
+  const rawMax = Math.max(...finite);
+  const floorPad = rawMin > 0 ? Math.max(0, rawMin * 0.88) : 0;
+  const floorUnit = isCurrency ? 2 : rawMin >= 20 ? 10 : rawMin >= 5 ? 5 : 1;
+  const yMin = rawMin <= (isCurrency ? 1 : 3) ? 0 : Math.floor(floorPad / floorUnit) * floorUnit;
+
+  const minSpan = isCurrency ? 4 : 8;
+  const ceilPad = Math.max(yMin + minSpan, rawMax * 1.12);
+  const rawStep = (ceilPad - yMin) / intervals;
+  const stepUnit = rawStep >= 50 ? 10 : rawStep >= 15 ? 5 : rawStep >= 4 ? 2 : 1;
+  const step = Math.max(1, Math.ceil(rawStep / stepUnit) * stepUnit);
+  const yMax = yMin + step * intervals;
+  const ticks = Array.from({ length: intervals + 1 }, (_, i) => yMin + i * step);
+  return { yMin, yMax, ticks };
+}
+
+export type EgressWindowSummary = {
+  startIdx: number;
+  endIdx: number;
+  winStart: number;
+  winEnd: number;
+  peakFareIdx: number;
+  peakFarePoint: ShowcasePoint;
+  peakFareBaseline: number;
+  peakFareMultiplier: number;
+  cooldownFarePoint: ShowcasePoint;
+  cooldownDropPct: number;
+  peakPayIdx: number;
+  peakPayPoint: ShowcasePoint;
+  peakPayBaseline: number;
+  peakDemandIdx: number;
+  peakDemandPoint: ShowcasePoint;
+};
+
+export function getEgressWindowSummary(showcase: SingleDayShowcase): EgressWindowSummary | null {
+  const { series, event: ev } = showcase;
+  if (!series.length) return null;
+
+  const startFloor = ev.event_start.slice(0, 16);
+  const endFloor = ev.event_end.slice(0, 16);
+  let startIdx = series.findIndex((p) => p.ts.slice(0, 16) >= startFloor);
+  let endIdx = -1;
+  for (let i = series.length - 1; i >= 0; i--) {
+    if (series[i].ts.slice(0, 16) <= endFloor) {
+      endIdx = i;
+      break;
+    }
+  }
+  if (startIdx === -1) startIdx = 0;
+  if (endIdx < startIdx) endIdx = series.length - 1;
+
+  const winStart = Math.max(0, endIdx - 2);
+  const winEnd = Math.min(series.length - 1, endIdx + 5);
+
+  let peakFareIdx = winStart;
+  let peakPayIdx = winStart;
+  let peakDemandIdx = winStart;
+  for (let i = winStart; i <= winEnd; i++) {
+    if (series[i].avg_fare > series[peakFareIdx].avg_fare) peakFareIdx = i;
+    if (series[i].avg_driver_pay > series[peakPayIdx].avg_driver_pay) peakPayIdx = i;
+    if (series[i].weighted_demand > series[peakDemandIdx].weighted_demand) peakDemandIdx = i;
+  }
+
+  const peakFarePoint = series[peakFareIdx];
+  const peakFareBaseline = peakFarePoint.fare_baseline ?? ev.baseline_fare;
+  const peakFareMultiplier = peakFarePoint.avg_fare / Math.max(0.01, peakFareBaseline);
+
+  const coolStart = Math.min(series.length - 1, peakFareIdx + 1);
+  const coolEnd = Math.min(series.length - 1, peakFareIdx + 5);
+  let coolIdx = coolStart;
+  for (let i = coolStart; i <= coolEnd; i++) {
+    if (series[i].avg_fare < series[coolIdx].avg_fare) coolIdx = i;
+  }
+  const cooldownFarePoint = series[coolIdx];
+  const cooldownDropPct = Math.max(
+    0,
+    Math.round(((peakFarePoint.avg_fare - cooldownFarePoint.avg_fare) / Math.max(0.01, peakFarePoint.avg_fare)) * 100),
+  );
+
+  const peakPayPoint = series[peakPayIdx];
+  const peakPayBaseline = peakPayPoint.pay_baseline ?? ev.baseline_driver_pay ?? peakPayPoint.avg_driver_pay;
+  const peakDemandPoint = series[peakDemandIdx];
+
+  return {
+    startIdx,
+    endIdx,
+    winStart,
+    winEnd,
+    peakFareIdx,
+    peakFarePoint,
+    peakFareBaseline,
+    peakFareMultiplier,
+    cooldownFarePoint,
+    cooldownDropPct,
+    peakPayIdx,
+    peakPayPoint,
+    peakPayBaseline,
+    peakDemandIdx,
+    peakDemandPoint,
+  };
+}
+
 export function useShowcaseData() {
   const [data, setData] = useState<ShowcaseFile | null>(null);
   const [selectedKey, setSelectedKey] = useState<string>("");

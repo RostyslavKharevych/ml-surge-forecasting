@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { clampAttendanceForVenue, formatClock, formatDate } from "@/lib/contracts";
 import {
   formatCurrency,
+  getEgressWindowSummary,
   ScenarioPresetPayload,
   useShowcaseData,
 } from "@/lib/showcase";
@@ -20,6 +21,10 @@ export default function DriverView({ onSimulatePreset }: DriverViewProps) {
   const [subView, setSubView] = useState<DriverSubView>("demand_curve");
 
   const ev = activeShowcase?.event ?? null;
+  const egress = useMemo(
+    () => (activeShowcase ? getEgressWindowSummary(activeShowcase) : null),
+    [activeShowcase],
+  );
 
   // Staging timestamp: 15 minutes before event end / buzzer
   const stagingBeforeEndTs = (() => {
@@ -143,11 +148,15 @@ export default function DriverView({ onSimulatePreset }: DriverViewProps) {
             <div className="ov-lens-kpis">
               <article className="metric-card metric-lime">
                 <span className="metric-label">PEAK PAYOUT / TRIP</span>
-                <strong>{formatCurrency(ev.peak_driver_pay)} / trip</strong>
+                <strong>
+                  {formatCurrency(egress ? egress.peakPayPoint.avg_driver_pay : ev.peak_driver_pay)} / trip
+                </strong>
                 <span className="metric-detail">
-                  {ev.baseline_driver_pay != null
-                    ? `up from ${formatCurrency(ev.baseline_driver_pay)} clean-week baseline`
-                    : `captured at ${formatClock(ev.peak_ts)} egress surge`}
+                  {egress
+                    ? `up from ${formatCurrency(egress.peakPayBaseline)} baseline · peak at ${formatClock(egress.peakPayPoint.ts)}`
+                    : ev.baseline_driver_pay != null
+                      ? `up from ${formatCurrency(ev.baseline_driver_pay)} clean-week baseline`
+                      : `captured at ${formatClock(ev.peak_ts)} egress surge`}
                 </span>
               </article>
               <article className="metric-card">
@@ -161,7 +170,7 @@ export default function DriverView({ onSimulatePreset }: DriverViewProps) {
                 <span className="metric-label">BEST POSITIONING WINDOW</span>
                 <strong>{formatClock(stagingBeforeEndTs)}</strong>
                 <span className="metric-detail">
-                  stage 15m before {formatClock(ev.event_end)} end (peak at {formatClock(ev.peak_ts)})
+                  stage 15m before {formatClock(ev.event_end)} end (demand peak {formatClock(egress ? egress.peakDemandPoint.ts : ev.peak_ts)})
                 </span>
               </article>
             </div>

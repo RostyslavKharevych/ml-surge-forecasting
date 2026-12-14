@@ -3,9 +3,11 @@
 import { PointerEvent, useCallback, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/lib/contracts";
 import {
+  computeZoomedYDomain,
   formatCurrency,
   formatHourTick,
   formatSurgeTag,
+  getEgressWindowSummary,
   ShowcasePoint,
   SingleDayShowcase,
 } from "@/lib/showcase";
@@ -85,20 +87,14 @@ export default function ShowcaseChart({
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
 
-  const maxY = useMemo(() => {
-    if (!series.length) return 100;
-    const peak = Math.max(
-      10,
-      ...series.map((p) =>
-        Math.max(
-          extractor.getObserved(p),
-          extractor.getBaseline(p),
-          extractor.getPredicted(p) ?? 0,
-        ),
-      ),
-    );
-    const step = extractor.isCurrency ? 10 : 25;
-    return Math.ceil((peak * 1.18) / step) * step;
+  const { yMin, yMax, ticks: yTicks } = useMemo(() => {
+    const allVals: number[] = [];
+    for (const p of series) {
+      allVals.push(extractor.getObserved(p), extractor.getBaseline(p));
+      const pred = extractor.getPredicted(p);
+      if (pred !== null && pred !== undefined) allVals.push(pred);
+    }
+    return computeZoomedYDomain(allVals, { isCurrency: extractor.isCurrency, intervals: 4 });
   }, [series, extractor]);
 
   const xAt = useCallback(
@@ -110,8 +106,11 @@ export default function ShowcaseChart({
   );
 
   const yAt = useCallback(
-    (val: number) => padT + plotH * (1 - val / maxY),
-    [plotH, maxY],
+    (val: number) => {
+      const span = Math.max(1e-6, yMax - yMin);
+      return padT + plotH * (1 - (val - yMin) / span);
+    },
+    [plotH, yMin, yMax],
   );
 
   const baselinePath = useMemo(() => {
@@ -156,39 +155,29 @@ export default function ShowcaseChart({
   }, [series, xAt, yAt, extractor]);
 
   const eventBand = useMemo(() => {
-    if (!series.length) return null;
-    const startFloor = ev.event_start.slice(0, 16);
-    const endFloor = ev.event_end.slice(0, 16);
-    let startIdx = series.findIndex((p) => p.ts.slice(0, 16) >= startFloor);
-    let endIdx = -1;
-    for (let i = series.length - 1; i >= 0; i--) {
-      if (series[i].ts.slice(0, 16) <= endFloor) {
-        endIdx = i;
-        break;
-      }
-    }
-    if (startIdx === -1) startIdx = 0;
-    if (endIdx < startIdx) endIdx = series.length - 1;
+    const summary = getEgressWindowSummary(showcase);
+    if (!summary) return null;
 
-    // Peak index within egress window (or full day) for this metric
-    const winStart = Math.max(0, endIdx - 2);
-    const winEnd = Math.min(series.length - 1, endIdx + 5);
-    let peakIdx = winStart;
-    let peakVal = -Infinity;
-    for (let i = winStart; i <= winEnd; i++) {
-      const v = extractor.getObserved(series[i]);
-      if (v > peakVal) {
-        peakVal = v;
-        peakIdx = i;
-      }
-    }
+    const peakIdx =
+      mode === "fare"
+        ? summary.peakFareIdx
+        : mode === "pay"
+          ? summary.peakPayIdx
+          : summary.peakDemandIdx;
+    const peakVal = extractor.getObserved(series[peakIdx]);
     const stagingFloor = stagingTs ? stagingTs.slice(0, 16) : null;
     const stagingIdx = stagingFloor
       ? series.findIndex((p) => p.ts.slice(0, 16) >= stagingFloor)
       : -1;
 
-    return { startIdx, endIdx, peakIdx, peakVal, stagingIdx };
-  }, [series, ev, extractor, stagingTs]);
+    return {
+      startIdx: summary.startIdx,
+      endIdx: summary.endIdx,
+      peakIdx,
+      peakVal,
+      stagingIdx,
+    };
+  }, [showcase, series, mode, extractor, stagingTs]);
 
   // 1:1 cursor/touch-locked pointer conversion via SVG CTM inverse
   const updateHoverFromClientX = (clientX: number, clientY: number) => {
@@ -268,11 +257,10 @@ export default function ShowcaseChart({
           </defs>
 
           {/* Y Gridlines & Axis */}
-          {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-            const yPos = padT + plotH * (1 - frac);
-            const val = Math.round(maxY * frac);
+          {yTicks.map((val) => {
+            const yPos = yAt(val);
             return (
-              <g key={frac}>
+              <g key={val}>
                 <line
                   x1={padL}
                   x2={W - padR}
@@ -320,7 +308,7 @@ export default function ShowcaseChart({
             </g>
           )}
 
-          {/* Optimal Staging Marker (Driver Demand view) */}
+          {/* Optimal Staging Marker (Driver Demand view — subtle line at rest, pill only on hover) */}
           {mode === "demand" &&
             eventBand &&
             eventBand.stagingIdx >= 0 &&
@@ -337,27 +325,31 @@ export default function ShowcaseChart({
                     strokeWidth="2"
                     strokeDasharray="4 3"
                   />
-                  <rect
-                    x={Math.max(padL, sx - 62)}
-                    y={padT + plotH - 24}
-                    width="124"
-                    height="18"
-                    rx="4"
-                    fill="#d18f2b"
-                  />
-                  <text
-                    x={Math.max(padL + 62, sx)}
-                    y={padT + plotH - 11.5}
-                    textAnchor="middle"
-                    style={{
-                      fill: "#fff",
-                      fontSize: "9px",
-                      fontFamily: "var(--mono)",
-                      fontWeight: 700,
-                    }}
-                  >
-                    STAGE {formatClock(series[eventBand.stagingIdx].ts)}
-                  </text>
+                  {hoverIndex !== null && (
+                    <>
+                      <rect
+                        x={Math.max(padL, Math.min(W - padR - 124, sx - 62))}
+                        y={padT + plotH - 24}
+                        width="124"
+                        height="18"
+                        rx="4"
+                        fill="#d18f2b"
+                      />
+                      <text
+                        x={Math.max(padL + 62, Math.min(W - padR - 62, sx))}
+                        y={padT + plotH - 11.5}
+                        textAnchor="middle"
+                        style={{
+                          fill: "#fff",
+                          fontSize: "9px",
+                          fontFamily: "var(--mono)",
+                          fontWeight: 700,
+                        }}
+                      >
+                        STAGE {formatClock(series[eventBand.stagingIdx].ts)}
+                      </text>
+                    </>
+                  )}
                 </g>
               );
             })()}
@@ -407,102 +399,113 @@ export default function ShowcaseChart({
             </>
           )}
 
-          {/* Peak Callout Pin & Badge */}
-          {eventBand &&
+          {/* Subtle Peak Marker Dot (tooltip pill hidden at rest, shown dynamically on hover) */}
+          {eventBand && (
+            <g pointerEvents="none">
+              <circle
+                cx={xAt(eventBand.peakIdx)}
+                cy={yAt(eventBand.peakVal)}
+                r="7"
+                fill="#628a3c"
+                fillOpacity="0.16"
+              />
+              <circle
+                cx={xAt(eventBand.peakIdx)}
+                cy={yAt(eventBand.peakVal)}
+                r="4"
+                fill="#628a3c"
+                stroke="#fff"
+                strokeWidth="1.8"
+              />
+            </g>
+          )}
+
+          {/* 1:1 Cursor-Locked Hover Crosshair & Dynamic Tooltip Pill */}
+          {hoverIndex !== null &&
+            activePoint &&
             (() => {
-              const px = xAt(eventBand.peakIdx);
-              const py = yAt(eventBand.peakVal);
-              const peakPt = series[eventBand.peakIdx];
-              const badgeText =
+              const hx = xAt(hoverIndex);
+              const obsVal = extractor.getObserved(activePoint);
+              const hy = yAt(obsVal);
+              const isPeak = eventBand !== null && hoverIndex === eventBand.peakIdx;
+              const isStage =
+                mode === "demand" &&
+                eventBand !== null &&
+                hoverIndex === eventBand.stagingIdx;
+              const pillText =
                 mode === "demand"
-                  ? `${formatClock(peakPt.ts)} · ${Math.round(eventBand.peakVal)} pickups · ${formatSurgeTag(ev.peak_surge_pct)}`
+                  ? isPeak
+                    ? `${formatClock(activePoint.ts)} · ${Math.round(obsVal)} pickups · ${formatSurgeTag(ev.peak_surge_pct)}`
+                    : isStage
+                      ? `${formatClock(activePoint.ts)} · ${Math.round(obsVal)} pickups · STAGE`
+                      : `${formatClock(activePoint.ts)} · ${Math.round(obsVal)} pickups`
                   : mode === "fare"
-                    ? `${formatClock(peakPt.ts)} · ${formatCurrency(eventBand.peakVal)} peak fare`
-                    : `${formatClock(peakPt.ts)} · ${formatCurrency(eventBand.peakVal)} / trip`;
-              const badgeW = 216;
-              const badgeX = Math.max(
+                    ? `${formatClock(activePoint.ts)} · ${formatCurrency(obsVal)}${isPeak ? " peak fare" : " fare"}`
+                    : `${formatClock(activePoint.ts)} · ${formatCurrency(obsVal)}/trip${isPeak ? " peak" : ""}`;
+              const pillW = Math.max(152, Math.round(pillText.length * 6.5 + 22));
+              const pillX = Math.max(
                 padL + 6,
-                Math.min(W - padR - badgeW - 4, px - badgeW / 2),
+                Math.min(W - padR - pillW - 4, hx - pillW / 2),
               );
-              const badgeY = Math.max(padT + 20, py - 34);
+              const pillY = hy - 34 < padT + 18 ? Math.min(padT + plotH - 26, hy + 14) : hy - 34;
+
               return (
                 <g pointerEvents="none">
-                  <circle
-                    cx={px}
-                    cy={py}
-                    r="8"
-                    fill="#628a3c"
-                    fillOpacity="0.18"
+                  <line
+                    x1={hx}
+                    x2={hx}
+                    y1={padT}
+                    y2={padT + plotH}
+                    stroke="#18221d"
+                    strokeWidth="1.2"
+                    strokeDasharray="3 3"
+                    strokeOpacity="0.6"
                   />
                   <circle
-                    cx={px}
-                    cy={py}
-                    r="4.5"
+                    cx={hx}
+                    cy={yAt(extractor.getBaseline(activePoint))}
+                    r="3.8"
+                    fill="#9ea89e"
+                    stroke="#fff"
+                    strokeWidth="1.6"
+                  />
+                  <circle
+                    cx={hx}
+                    cy={hy}
+                    r="5"
                     fill="#628a3c"
                     stroke="#fff"
                     strokeWidth="2"
                   />
+                  {extractor.getPredicted(activePoint) !== null && (
+                    <circle
+                      cx={hx}
+                      cy={yAt(extractor.getPredicted(activePoint) as number)}
+                      r="4.6"
+                      fill="#5b89e6"
+                      stroke="#fff"
+                      strokeWidth="2"
+                    />
+                  )}
                   <rect
-                    x={badgeX}
-                    y={badgeY}
-                    width={badgeW}
+                    x={pillX}
+                    y={pillY}
+                    width={pillW}
                     height="22"
                     rx="4"
                     fill="#18221d"
                   />
                   <text
-                    x={badgeX + badgeW / 2}
-                    y={badgeY + 14.5}
+                    x={pillX + pillW / 2}
+                    y={pillY + 14.5}
                     textAnchor="middle"
                     className="ov-peak-badge-text"
                   >
-                    {badgeText}
+                    {pillText}
                   </text>
                 </g>
               );
             })()}
-
-          {/* 1:1 Cursor-Locked Hover Crosshair */}
-          {hoverIndex !== null && activePoint && (
-            <g pointerEvents="none">
-              <line
-                x1={xAt(hoverIndex)}
-                x2={xAt(hoverIndex)}
-                y1={padT}
-                y2={padT + plotH}
-                stroke="#18221d"
-                strokeWidth="1.2"
-                strokeDasharray="3 3"
-                strokeOpacity="0.6"
-              />
-              <circle
-                cx={xAt(hoverIndex)}
-                cy={yAt(extractor.getBaseline(activePoint))}
-                r="3.8"
-                fill="#9ea89e"
-                stroke="#fff"
-                strokeWidth="1.6"
-              />
-              <circle
-                cx={xAt(hoverIndex)}
-                cy={yAt(extractor.getObserved(activePoint))}
-                r="5"
-                fill="#628a3c"
-                stroke="#fff"
-                strokeWidth="2"
-              />
-              {extractor.getPredicted(activePoint) !== null && (
-                <circle
-                  cx={xAt(hoverIndex)}
-                  cy={yAt(extractor.getPredicted(activePoint) as number)}
-                  r="4.6"
-                  fill="#5b89e6"
-                  stroke="#fff"
-                  strokeWidth="2"
-                />
-              )}
-            </g>
-          )}
 
           {/* X-Axis 24-Hour Ticks */}
           {xTicks.map((idx) => (
