@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, PointerEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import MetricsPanel from "./metrics-panel";
 import HistoryMap from "./history-map";
 import RiderView from "./rider-view";
 import DriverView from "./driver-view";
+import DemoNightView from "./demo-night-view";
 import EgressZoneMap from "./egress-zone-map";
 import SiteFooter from "./site-footer";
 import {
   computeEmpiricalZoneProfile,
+  computeZoomedYDomain,
   formatCurrency,
   formatMinutesOffsetClock,
   HistoryPayload,
@@ -32,7 +35,32 @@ import {
   VENUES,
 } from "@/lib/contracts";
 
-type View = "rider" | "driver" | "simulate" | "events" | "metrics";
+type View = "rider" | "driver" | "simulate" | "demo" | "events" | "metrics";
+type ExplorerMetric = "demand" | "fare" | "pay";
+
+const VIEW_TO_PARAM: Record<View, string> = {
+  rider: "rider",
+  driver: "driver",
+  simulate: "simulate",
+  demo: "demo-night",
+  events: "events",
+  metrics: "performance",
+};
+
+function parseViewParam(raw: string | null): View | null {
+  if (!raw) return null;
+  const value = raw.toLowerCase();
+  if (value === "rider" || value === "driver" || value === "simulate" || value === "events") {
+    return value;
+  }
+  if (value === "demo" || value === "demo-night" || value === "demo_night") {
+    return "demo";
+  }
+  if (value === "performance" || value === "metrics") {
+    return "metrics";
+  }
+  return null;
+}
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
   const common = { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -57,40 +85,213 @@ function MetricCard({ label, value, detail, tone = "default" }: { label: string;
   return <article className={`metric-card ${tone === "lime" ? "metric-lime" : ""}`}><span className="metric-label">{label}</span><strong>{value}</strong><span className="metric-detail">{detail}</span></article>;
 }
 
-function DemandChart({ buckets, mode }: { buckets: DemandBucket[]; mode: "observed" | "simulated" }) {
+function DemandChart({
+  buckets,
+  mode,
+  metric = "demand",
+}: {
+  buckets: DemandBucket[];
+  mode: "observed" | "simulated";
+  metric?: ExplorerMetric;
+}) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
   const width = 900;
   const height = 300;
-  const left = 46;
-  const right = 12;
-  const top = 16;
+  const left = 54;
+  const right = 14;
+  const top = 18;
   const bottom = 38;
-  const values = buckets.flatMap((bucket) => [bucket.baseline, bucket.predicted, ...(bucket.actual === undefined ? [] : [bucket.actual])]);
-  const max = Math.max(10, Math.ceil((Math.max(...values, 0) * 1.12) / 10) * 10);
-  const x = (index: number) => left + (buckets.length <= 1 ? 0 : index * (width - left - right) / (buckets.length - 1));
-  const y = (value: number) => top + (height - top - bottom) * (1 - value / max);
-  const path = (select: (bucket: DemandBucket) => number | undefined) => buckets.map((bucket, index) => {
-    const value = select(bucket);
-    return value === undefined ? "" : `${index === 0 ? "M" : "L"}${x(index)},${y(value)}`;
-  }).filter(Boolean).join(" ");
-  const gridValues = [0, Math.round(max / 2), max];
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
+
+  const isCurrency = metric !== "demand";
+  const getBase = (bucket: DemandBucket): number | null =>
+    metric === "fare"
+      ? (bucket.fare_baseline ?? null)
+      : metric === "pay"
+        ? (bucket.pay_baseline ?? null)
+        : bucket.baseline;
+  const getPred = (bucket: DemandBucket): number | null =>
+    metric === "fare"
+      ? (bucket.fare_predicted ?? null)
+      : metric === "pay"
+        ? (bucket.pay_predicted ?? null)
+        : bucket.predicted;
+  const getAct = (bucket: DemandBucket): number | null =>
+    metric === "fare"
+      ? (bucket.fare_actual ?? null)
+      : metric === "pay"
+        ? (bucket.pay_actual ?? null)
+        : (bucket.actual ?? null);
+
+  const values = buckets
+    .flatMap((bucket) => [
+      getBase(bucket),
+      getPred(bucket),
+      ...(mode === "observed" ? [getAct(bucket)] : []),
+    ])
+    .filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
+
+  const { yMin, yMax, ticks: gridValues } = computeZoomedYDomain(values, {
+    isCurrency,
+    intervals: 4,
+  });
+  const span = Math.max(1e-6, yMax - yMin);
+
+  const x = (index: number) => left + (buckets.length <= 1 ? 0 : (index * plotW) / (buckets.length - 1));
+  const y = (value: number) => top + plotH * (1 - (value - yMin) / span);
+
+  const buildPath = (select: (bucket: DemandBucket) => number | null) => {
+    const pts: string[] = [];
+    buckets.forEach((bucket, index) => {
+      const value = select(bucket);
+      if (value !== null && Number.isFinite(value)) {
+        pts.push(`${pts.length === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(value).toFixed(1)}`);
+      }
+    });
+    return pts.join(" ");
+  };
+
+  const actualPath = mode === "observed" ? buildPath(getAct) : "";
+  const predPath = buildPath(getPred);
+  const basePath = buildPath(getBase);
+
+  const handlePointer = (e: PointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg || !buckets.length) return;
+    const ctm = svg.getScreenCTM();
+    let svgX: number;
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      svgX = pt.matrixTransform(ctm.inverse()).x;
+    } else {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      svgX = ((e.clientX - rect.left) / rect.width) * width;
+    }
+    const clamped = Math.max(left, Math.min(width - right, svgX));
+    const idx =
+      buckets.length <= 1
+        ? 0
+        : Math.round(((clamped - left) / plotW) * (buckets.length - 1));
+    setActiveIdx(Math.max(0, Math.min(buckets.length - 1, idx)));
+  };
+
+  const fmtVal = (v: number | null) => {
+    if (v === null || !Number.isFinite(v)) return "—";
+    return isCurrency ? formatCurrency(v) : `${Math.round(v)} pickups`;
+  };
+
+  const activeBucket = activeIdx !== null ? buckets[activeIdx] ?? null : null;
+  const gradSuffix = `${mode}-${metric}`;
+  const ariaMetric =
+    metric === "fare"
+      ? "15-minute passenger fare curve"
+      : metric === "pay"
+        ? "15-minute driver pay curve"
+        : "15-minute pickup demand curve";
 
   return <div className="chart-wrap">
-    <svg className="demand-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="15-minute pickup demand curve">
+    <svg
+      ref={svgRef}
+      className="demand-chart demand-chart-interactive"
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={ariaMetric}
+      onPointerMove={handlePointer}
+      onPointerDown={handlePointer}
+      onPointerLeave={() => setActiveIdx(null)}
+    >
       <defs>
-        <linearGradient id="actualFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#afe57b" stopOpacity=".28"/><stop offset="100%" stopColor="#afe57b" stopOpacity="0"/></linearGradient>
-        <linearGradient id="predFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#71a8ff" stopOpacity=".18"/><stop offset="100%" stopColor="#71a8ff" stopOpacity="0"/></linearGradient>
+        <linearGradient id={`actualFill-${gradSuffix}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#afe57b" stopOpacity=".28"/><stop offset="100%" stopColor="#afe57b" stopOpacity="0"/></linearGradient>
+        <linearGradient id={`predFill-${gradSuffix}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#71a8ff" stopOpacity=".18"/><stop offset="100%" stopColor="#71a8ff" stopOpacity="0"/></linearGradient>
       </defs>
-      {gridValues.map((value) => <g key={value}><line x1={left} x2={width-right} y1={y(value)} y2={y(value)} className="chart-grid"/><text x={left-12} y={y(value)+4} textAnchor="end" className="chart-axis">{value}</text></g>)}
-      {mode === "observed" && path((bucket) => bucket.actual) && <path d={`${path((bucket) => bucket.actual)} L${x(buckets.length-1)},${height-bottom} L${x(0)},${height-bottom} Z`} fill="url(#actualFill)"/>}
-      {path((bucket) => bucket.predicted) && <path d={`${path((bucket) => bucket.predicted)} L${x(buckets.length-1)},${height-bottom} L${x(0)},${height-bottom} Z`} fill="url(#predFill)"/>}
-      <path d={path((bucket) => bucket.baseline)} className="chart-line baseline-line"/>
-      <path d={path((bucket) => bucket.predicted)} className="chart-line predicted-line"/>
-      {mode === "observed" && <path d={path((bucket) => bucket.actual)} className="chart-line actual-line"/>}
-      {buckets.map((bucket, index) => <g key={`${bucket.mins_since_end}-${index}`}>
-        <circle cx={x(index)} cy={y(bucket.predicted)} r="4.5" className="point-predicted"><title>{`Forecast ${Math.round(bucket.predicted)} pickups`}</title></circle>
-        {mode === "observed" && bucket.actual !== undefined && <circle cx={x(index)} cy={y(bucket.actual)} r="4" className="point-actual"><title>{`Observed ${Math.round(bucket.actual)} pickups`}</title></circle>}
-        <text x={x(index)} y={height-12} textAnchor="middle" className="chart-axis">{bucket.mins_since_end > 0 ? `+${bucket.mins_since_end}` : bucket.mins_since_end}</text>
-      </g>)}
+      {gridValues.map((value) => <g key={value}><line x1={left} x2={width-right} y1={y(value)} y2={y(value)} className="chart-grid"/><text x={left-10} y={y(value)+4} textAnchor="end" className="chart-axis">{isCurrency ? `$${value}` : value}</text></g>)}
+      {actualPath && <path d={`${actualPath} L${x(buckets.length-1)},${height-bottom} L${x(0)},${height-bottom} Z`} fill={`url(#actualFill-${gradSuffix})`}/>}
+      {predPath && <path d={`${predPath} L${x(buckets.length-1)},${height-bottom} L${x(0)},${height-bottom} Z`} fill={`url(#predFill-${gradSuffix})`}/>}
+      {basePath && <path d={basePath} className="chart-line baseline-line"/>}
+      {predPath && <path d={predPath} className="chart-line predicted-line"/>}
+      {actualPath && <path d={actualPath} className="chart-line actual-line"/>}
+      {buckets.map((bucket, index) => {
+        const pv = getPred(bucket);
+        const av = mode === "observed" ? getAct(bucket) : null;
+        return <g key={`${bucket.mins_since_end}-${index}`}>
+          {pv !== null && <circle cx={x(index)} cy={y(pv)} r={activeIdx === index ? 6 : 4.5} className="point-predicted"/>}
+          {av !== null && <circle cx={x(index)} cy={y(av)} r={activeIdx === index ? 5.5 : 4} className="point-actual"/>}
+          <text x={x(index)} y={height-12} textAnchor="middle" className="chart-axis">{bucket.mins_since_end > 0 ? `+${bucket.mins_since_end}` : bucket.mins_since_end}</text>
+        </g>;
+      })}
+      {activeBucket !== null && activeIdx !== null && (() => {
+        const cx = x(activeIdx);
+        const bv = getBase(activeBucket);
+        const pv = getPred(activeBucket);
+        const av = mode === "observed" ? getAct(activeBucket) : null;
+        const rows: { color: string; label: string; value: string }[] = [
+          ...(mode === "observed" ? [{ color: "#8fbd53", label: "Observed", value: fmtVal(av) }] : []),
+          { color: "#6595ed", label: "LightGBM forecast", value: fmtVal(pv) },
+          { color: "#aab2aa", label: "Typical baseline", value: fmtVal(bv) },
+        ];
+        const maxChars = Math.max(
+          16,
+          ...rows.map((r) => `${r.label}: ${r.value}`.length),
+        );
+        const tipW = Math.max(224, Math.round(maxChars * 6.6 + 42));
+        const tipH = 26 + rows.length * 19;
+        const placeLeft = cx + 16 + tipW > width - right;
+        const tipX = placeLeft ? Math.max(left + 4, cx - tipW - 14) : cx + 14;
+        const tipY = top + 6;
+        const offsetText = activeBucket.mins_since_end > 0 ? `+${activeBucket.mins_since_end}m` : `${activeBucket.mins_since_end}m`;
+
+        return (
+          <g pointerEvents="none">
+            <line
+              x1={cx}
+              x2={cx}
+              y1={top}
+              y2={height - bottom}
+              stroke="#18221d"
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
+              strokeOpacity="0.55"
+            />
+            {bv !== null && <circle cx={cx} cy={y(bv)} r="4" fill="#aab2aa" stroke="#fff" strokeWidth="1.6" />}
+            <rect
+              x={tipX}
+              y={tipY}
+              width={tipW}
+              height={tipH}
+              rx="6"
+              fill="#18221d"
+              fillOpacity="0.95"
+            />
+            <text
+              x={tipX + 12}
+              y={tipY + 17}
+              fill="#a8b8aa"
+              style={{ fontSize: "9.5px", fontFamily: "var(--mono)", letterSpacing: "0.04em" }}
+            >
+              {`${offsetText} · ${formatClock(activeBucket.time_bin)}`}
+            </text>
+            {rows.map((row, ri) => (
+              <g key={row.label}>
+                <circle cx={tipX + 16} cy={tipY + 32 + ri * 19} r="3.5" fill={row.color} />
+                <text
+                  x={tipX + 26}
+                  y={tipY + 35.5 + ri * 19}
+                  fill="#eef3ee"
+                  style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}
+                >
+                  {`${row.label}: ${row.value}`}
+                </text>
+              </g>
+            ))}
+          </g>
+        );
+      })()}
       <text x={width-right} y={height-1} textAnchor="end" className="chart-axis">MINUTES FROM EVENT END</text>
     </svg>
     <div className="chart-legend">
@@ -115,11 +316,33 @@ function EventRow({ event, selected, onClick }: { event: VenueEvent; selected: b
 }
 
 function EventDetail({ event, buckets, loading, error }: { event: VenueEvent | null; buckets: DemandBucket[]; loading: boolean; error: string; }) {
+  const [explorerMetric, setExplorerMetric] = useState<ExplorerMetric>("demand");
   if (!event) return <div className="detail-empty"><div className="detail-empty-icon"><Icon name="calendar" size={24}/></div><h3>Choose an event to inspect</h3><p>Select an event from the list to load its eight-bucket observed and forecast demand curve.</p></div>;
   const venue = VENUES[event.venue_zone_id];
   const peakPred = buckets.length ? Math.max(...buckets.map((bucket) => bucket.predicted)) : null;
   const peakSurge = buckets.length ? Math.max(...buckets.map((bucket) => bucket.surge_predicted)) : null;
   const peakOffset = buckets.find((bucket) => bucket.surge_predicted === peakSurge)?.mins_since_end;
+
+  const isCurrencyMetric = explorerMetric !== "demand";
+  const formatTableVal = (value: number | null | undefined) => {
+    if (value == null || !Number.isFinite(value)) return "—";
+    return isCurrencyMetric ? formatCurrency(value) : `${Math.round(value)}`;
+  };
+  const formatTableDelta = (pred: number | null | undefined, base: number | null | undefined) => {
+    if (pred == null || base == null || !Number.isFinite(pred) || !Number.isFinite(base)) return "—";
+    const diff = pred - base;
+    if (isCurrencyMetric) {
+      return `${diff >= 0 ? "+" : "-"}${formatCurrency(Math.abs(diff))}`;
+    }
+    return `${diff >= 0 ? "+" : ""}${Math.round(diff)}`;
+  };
+  const curveTitle =
+    explorerMetric === "fare"
+      ? "EGRESS PASSENGER FARE CURVE"
+      : explorerMetric === "pay"
+        ? "EGRESS DRIVER PAY CURVE"
+        : "EGRESS DEMAND CURVE";
+
   return <>
     <div className="detail-head">
       <div><div className="eyebrow"><span className="eyebrow-dot"/>HELD-OUT EVENT · JUL—DEC 2025</div><h2>{event.event_type.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase())}</h2><p><Icon name="pin" size={14}/>{venue.name}<i/> <Icon name="calendar" size={14}/>{formatDate(event.event_start)}</p></div>
@@ -132,11 +355,45 @@ function EventDetail({ event, buckets, loading, error }: { event: VenueEvent | n
       <MetricCard label="WEATHER" value={event.temp_f == null ? "—" : `${Math.round(event.temp_f)}°F`} detail={event.precipitation_mm == null ? "conditions unavailable" : `${event.precipitation_mm.toFixed(1)} mm precipitation`}/>
     </div>
     <div className="chart-panel">
-      <SectionLabel right={buckets.length ? "8 × 15 MIN BUCKETS" : "WAITING FOR EVENT DATA"}>EGRESS DEMAND CURVE</SectionLabel>
-      {loading ? <EmptyCurve text="Loading the event curve…"/> : error ? <div className="inline-error">{error}</div> : buckets.length ? <DemandChart buckets={buckets} mode="observed"/> : <EmptyCurve text="No curve is available for this event."/>}
+      <div className="explorer-chart-head">
+        <SectionLabel right={buckets.length ? "8 × 15 MIN BUCKETS" : "WAITING FOR EVENT DATA"}>{curveTitle}</SectionLabel>
+        <div className="sim-persona-toggle explorer-metric-toggle" role="group" aria-label="Event Explorer metric">
+          <button
+            type="button"
+            aria-pressed={explorerMetric === "demand"}
+            className={explorerMetric === "demand" ? "sim-persona-active" : ""}
+            onClick={() => setExplorerMetric("demand")}
+          >
+            Pickups / 15m
+          </button>
+          <button
+            type="button"
+            aria-pressed={explorerMetric === "fare"}
+            className={explorerMetric === "fare" ? "sim-persona-active" : ""}
+            onClick={() => setExplorerMetric("fare")}
+          >
+            Passenger Fare ($)
+          </button>
+          <button
+            type="button"
+            aria-pressed={explorerMetric === "pay"}
+            className={explorerMetric === "pay" ? "sim-persona-active" : ""}
+            onClick={() => setExplorerMetric("pay")}
+          >
+            Driver Pay ($)
+          </button>
+        </div>
+      </div>
+      {loading ? <EmptyCurve text="Loading the event curve…"/> : error ? <div className="inline-error">{error}</div> : buckets.length ? <DemandChart buckets={buckets} mode="observed" metric={explorerMetric}/> : <EmptyCurve text="No curve is available for this event."/>}
     </div>
     <HistoryMap key={event.event_id} event={event}/>
-    {buckets.length > 0 && <div className="bucket-strip"><SectionLabel>BUCKET SNAPSHOT</SectionLabel><div className="table-scroll"><table><thead><tr><th>FROM EVENT END</th><th>BASELINE</th><th>OBSERVED</th><th>FORECAST</th><th>SURGE FORECAST</th></tr></thead><tbody>{buckets.map((bucket) => <tr key={`${bucket.time_bin}-${bucket.mins_since_end}`}><td>{formatOffset(bucket.mins_since_end)}</td><td>{Math.round(bucket.baseline)}</td><td>{bucket.actual == null ? "—" : Math.round(bucket.actual)}</td><td>{Math.round(bucket.predicted)}</td><td className={bucket.surge_predicted >= 0 ? "positive" : "negative"}>{bucket.surge_predicted >= 0 ? "+" : ""}{Math.round(bucket.surge_predicted)}</td></tr>)}</tbody></table></div></div>}
+    {buckets.length > 0 && <div className="bucket-strip"><SectionLabel right={explorerMetric === "fare" ? "PASSENGER FARE ($)" : explorerMetric === "pay" ? "DRIVER PAY ($)" : "PICKUPS / 15M"}>BUCKET SNAPSHOT</SectionLabel><div className="table-scroll"><table><thead><tr><th>FROM EVENT END</th><th>BASELINE</th><th>OBSERVED</th><th>FORECAST</th><th>SURGE FORECAST</th></tr></thead><tbody>{buckets.map((bucket) => {
+      const baseVal = explorerMetric === "fare" ? bucket.fare_baseline : explorerMetric === "pay" ? bucket.pay_baseline : bucket.baseline;
+      const obsVal = explorerMetric === "fare" ? bucket.fare_actual : explorerMetric === "pay" ? bucket.pay_actual : bucket.actual;
+      const predVal = explorerMetric === "fare" ? bucket.fare_predicted : explorerMetric === "pay" ? bucket.pay_predicted : bucket.predicted;
+      const diff = predVal != null && baseVal != null ? predVal - baseVal : null;
+      return <tr key={`${bucket.time_bin}-${bucket.mins_since_end}`}><td>{formatOffset(bucket.mins_since_end)}</td><td>{formatTableVal(baseVal)}</td><td>{formatTableVal(obsVal)}</td><td>{formatTableVal(predVal)}</td><td className={diff !== null && diff >= 0 ? "positive" : diff !== null ? "negative" : ""}>{formatTableDelta(predVal, baseVal)}</td></tr>;
+    })}</tbody></table></div></div>}
   </>;
 }
 
@@ -176,27 +433,30 @@ function SimMetricChart({
   predLabel?: string;
   baseLabel?: string;
 }) {
+  const [activeIdx, setActiveIdx] = useState<number | null>(null);
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
   const width = 900;
   const height = 250;
   const left = 54;
   const right = 14;
   const top = 16;
   const bottom = 36;
+  const plotW = width - left - right;
+  const plotH = height - top - bottom;
   const vals = buckets
     .flatMap((b) => [getBaseline(b), getPredicted(b)])
     .filter((v): v is number => v !== null && v !== undefined && Number.isFinite(v));
-  const rawMin = vals.length ? Math.min(...vals) : 0;
-  const rawMax = vals.length ? Math.max(...vals) : 20;
-  const yMin = isCurrency ? Math.max(0, Math.floor(rawMin * 0.85)) : 0;
-  const yMax = isCurrency
-    ? Math.max(yMin + 5, Math.ceil(rawMax * 1.12))
-    : Math.max(10, Math.ceil((rawMax * 1.15) / 10) * 10);
+  const { yMin, yMax, ticks: gridValues } = computeZoomedYDomain(vals, {
+    isCurrency,
+    intervals: 4,
+  });
   const span = Math.max(1e-6, yMax - yMin);
 
   const x = (index: number) =>
-    left + (buckets.length <= 1 ? 0 : (index * (width - left - right)) / (buckets.length - 1));
+    left + (buckets.length <= 1 ? 0 : (index * plotW) / (buckets.length - 1));
   const y = (value: number) =>
-    top + (height - top - bottom) * (1 - (value - yMin) / span);
+    top + plotH * (1 - (value - yMin) / span);
 
   const buildPath = (select: (b: DemandBucket) => number | null | undefined) => {
     const pts: string[] = [];
@@ -224,18 +484,51 @@ function SimMetricChart({
     return topPts.length >= 2 ? `${topPts.join(" ")} ${botPts.join(" ")} Z` : "";
   })();
 
+  const handlePointer = (e: PointerEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg || !buckets.length) return;
+    const ctm = svg.getScreenCTM();
+    let svgX: number;
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = e.clientX;
+      pt.y = e.clientY;
+      svgX = pt.matrixTransform(ctm.inverse()).x;
+    } else {
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      svgX = ((e.clientX - rect.left) / rect.width) * width;
+    }
+    const clamped = Math.max(left, Math.min(width - right, svgX));
+    const idx =
+      buckets.length <= 1
+        ? 0
+        : Math.round(((clamped - left) / plotW) * (buckets.length - 1));
+    setActiveIdx(Math.max(0, Math.min(buckets.length - 1, idx)));
+  };
+
   const predPath = buildPath(getPredicted);
   const basePath = buildPath(getBaseline);
-  const gridValues = [yMin, Math.round((yMin + yMax) / 2), yMax];
-  const fmt = (v: number) => (isCurrency ? `$${v.toFixed(2)}` : `${Math.round(v)}`);
+  const fmt = (v: number | null | undefined) =>
+    v == null || !Number.isFinite(v) ? "—" : isCurrency ? `$${v.toFixed(2)}` : `${Math.round(v)}`;
   const gradId = `simBand-${title.replaceAll(/[^a-zA-Z0-9]/g, "")}`;
+  const activeBucket = activeIdx !== null ? buckets[activeIdx] ?? null : null;
 
   return (
     <div className="chart-wrap">
       <div className="section-label" style={{ marginBottom: 6 }}>
         <span>{title}</span>
       </div>
-      <svg className="demand-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel}>
+      <svg
+        ref={svgRef}
+        className="demand-chart demand-chart-interactive"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={ariaLabel}
+        onPointerMove={handlePointer}
+        onPointerDown={handlePointer}
+        onPointerLeave={() => setActiveIdx(null)}
+      >
         <defs>
           <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor={predColor} stopOpacity="0.28" />
@@ -259,14 +552,10 @@ function SimMetricChart({
           return (
             <g key={`${bucket.mins_since_end}-${index}`}>
               {bv != null && (
-                <circle cx={x(index)} cy={y(bv)} r="3.2" fill="#aab2aa" stroke="#fff" strokeWidth="1.5">
-                  <title>{`${baseLabel}: ${fmt(bv)}`}</title>
-                </circle>
+                <circle cx={x(index)} cy={y(bv)} r={activeIdx === index ? 4.4 : 3.2} fill="#aab2aa" stroke="#fff" strokeWidth="1.5" />
               )}
               {pv != null && (
-                <circle cx={x(index)} cy={y(pv)} r="4.6" fill="#fff" stroke={predColor} strokeWidth="2.2">
-                  <title>{`${predLabel}: ${fmt(pv)}`}</title>
-                </circle>
+                <circle cx={x(index)} cy={y(pv)} r={activeIdx === index ? 6 : 4.6} fill="#fff" stroke={predColor} strokeWidth="2.2" />
               )}
               <text x={x(index)} y={height - 12} textAnchor="middle" className="chart-axis">
                 {bucket.mins_since_end > 0 ? `+${bucket.mins_since_end}` : bucket.mins_since_end}
@@ -274,6 +563,48 @@ function SimMetricChart({
             </g>
           );
         })}
+        {activeBucket !== null && activeIdx !== null && (() => {
+          const cx = x(activeIdx);
+          const pv = getPredicted(activeBucket);
+          const bv = getBaseline(activeBucket);
+          const predRowText = `${predLabel}: ${fmt(pv)}`;
+          const baseRowText = `${baseLabel}: ${fmt(bv)}`;
+          const tipW = Math.max(
+            224,
+            Math.round(Math.max(predRowText.length, baseRowText.length) * 6.6 + 42),
+          );
+          const tipH = 64;
+          const placeLeft = cx + 16 + tipW > width - right;
+          const tipX = placeLeft ? Math.max(left + 4, cx - tipW - 14) : cx + 14;
+          const tipY = top + 6;
+          const offsetText = activeBucket.mins_since_end > 0 ? `+${activeBucket.mins_since_end}m` : `${activeBucket.mins_since_end}m`;
+          return (
+            <g pointerEvents="none">
+              <line
+                x1={cx}
+                x2={cx}
+                y1={top}
+                y2={height - bottom}
+                stroke="#18221d"
+                strokeWidth="1.2"
+                strokeDasharray="3 3"
+                strokeOpacity="0.55"
+              />
+              <rect x={tipX} y={tipY} width={tipW} height={tipH} rx="6" fill="#18221d" fillOpacity="0.95" />
+              <text x={tipX + 12} y={tipY + 17} fill="#a8b8aa" style={{ fontSize: "9.5px", fontFamily: "var(--mono)" }}>
+                {`${offsetText} · ${formatClock(activeBucket.time_bin)}`}
+              </text>
+              <circle cx={tipX + 16} cy={tipY + 32} r="3.5" fill={predColor} />
+              <text x={tipX + 26} y={tipY + 35.5} fill="#eef3ee" style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}>
+                {`${predLabel}: ${fmt(pv)}`}
+              </text>
+              <circle cx={tipX + 16} cy={tipY + 51} r="3.5" fill="#aab2aa" />
+              <text x={tipX + 26} y={tipY + 54.5} fill="#eef3ee" style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}>
+                {`${baseLabel}: ${fmt(bv)}`}
+              </text>
+            </g>
+          );
+        })()}
         <text x={width - right} y={height - 1} textAnchor="end" className="chart-axis">
           MINUTES FROM EVENT END
         </text>
@@ -592,8 +923,13 @@ function SimulationResultPanel({
   </div>;
 }
 
-export default function DashboardPage() {
-  const [view, setView] = useState<View>("rider");
+function DashboardContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const urlViewParam = searchParams.get("view");
+
+  const [view, setView] = useState<View>(() => parseViewParam(urlViewParam) ?? "rider");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [venueId, setVenueId] = useState<VenueZoneId>(93);
   const [eventType, setEventType] = useState("all");
@@ -726,15 +1062,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const param = new URLSearchParams(window.location.search).get("view");
-    if (
-      param === "rider" ||
-      param === "driver" ||
-      param === "simulate" ||
-      param === "events" ||
-      param === "metrics"
-    ) {
-      setView(param);
+    const parsed = parseViewParam(new URLSearchParams(window.location.search).get("view"));
+    if (parsed) {
+      setView(parsed);
     }
   }, []);
 
@@ -752,11 +1082,31 @@ export default function DashboardPage() {
     };
   }, [drawerOpen]);
 
+  useEffect(() => {
+    const parsed = parseViewParam(urlViewParam);
+    if (parsed) {
+      setView(parsed);
+    }
+  }, [urlViewParam]);
+
+  const syncViewUrl = useCallback(
+    (nextView: View) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set("view", VIEW_TO_PARAM[nextView]);
+      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    },
+    [pathname, router, searchParams],
+  );
+
   function handleViewChange(nextView: View) {
     setDrawerOpen(false);
-    if (nextView === view) return;
+    if (nextView === view) {
+      if (urlViewParam !== VIEW_TO_PARAM[nextView]) syncViewUrl(nextView);
+      return;
+    }
     if (view === "simulate" || nextView === "simulate") resetScenarioLab();
     setView(nextView);
+    syncViewUrl(nextView);
   }
 
   const handleSimulatePreset = useCallback((preset: ScenarioPresetPayload) => {
@@ -765,7 +1115,8 @@ export default function DashboardPage() {
     setSimPreset({ ...preset });
     setSimulatedVenueId(preset.venue_zone_id);
     setView("simulate");
-  }, [resetScenarioLab]);
+    syncViewUrl("simulate");
+  }, [resetScenarioLab, syncViewUrl]);
 
   return <main className="dashboard-shell">
     <header className="topbar">
@@ -773,6 +1124,15 @@ export default function DashboardPage() {
       <div className="topbar-right">
         <span className="topbar-date">NYC · 2025 HOLDOUT</span>
         <div className="avatar">SE</div>
+        <button
+          type="button"
+          className={`topbar-demo-pill${view === "demo" ? " topbar-demo-pill-active" : ""}`}
+          aria-pressed={view === "demo"}
+          onClick={() => handleViewChange("demo")}
+        >
+          <span className="demo-pill-dot" aria-hidden="true" />
+          Demo Night
+        </button>
         <Link href="/team" className="topbar-team-pill">
           Team
         </Link>
@@ -804,6 +1164,14 @@ export default function DashboardPage() {
             </div>
             <button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={() => setDrawerOpen(false)}>
               <Icon name="close" size={18}/>
+            </button>
+          </div>
+
+          <div className="drawer-section">
+            <span className="drawer-label">TONIGHT&apos;S SHOWCASE</span>
+            <button type="button" className={view === "demo" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("demo")}>
+              <span className="tab-index">★</span>
+              <div><strong>Demo Night Egress</strong><small>Empire State Bldg (Zone 164) · Dec Mon baseline + 8:30 PM exit sim</small></div>
             </button>
           </div>
 
@@ -850,7 +1218,10 @@ export default function DashboardPage() {
       {view === "rider" && (
         <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Forecast arena egress surges before doors open — see when fares spike and where to walk to pay less.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
       )}
-      {view !== "rider" && (
+      {view === "demo" && (
+        <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>CUNY TECH PREP · EMPIRE STATE BUILDING</div><h1>Know the <em>egress.</em></h1><p>Real December Monday Midtown South TLC baselines paired with tonight&apos;s interactive 8:30 PM exit wave at 350 Fifth Ave.</p></div><div className="hero-note"><span>ZONE 164</span><p>7:30 PM – 9:30 PM evening window<br/>9 × 15-min Midtown buckets.</p></div></section>
+      )}
+      {view !== "rider" && view !== "demo" && (
         <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Advance 15-minute demand, fare, and driver-payout forecasts across Barclays Center and Citi Field.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
       )}
 
@@ -858,16 +1229,17 @@ export default function DashboardPage() {
         <button className={view === "rider" ? "tab-active" : ""} onClick={() => handleViewChange("rider")}><span className="tab-index">01</span>Rider View</button>
         <button className={view === "driver" ? "tab-active" : ""} onClick={() => handleViewChange("driver")}><span className="tab-index">02</span>Driver View</button>
         <button className={view === "simulate" ? "tab-active" : ""} onClick={() => handleViewChange("simulate")}><span className="tab-index">03</span>Scenario Lab<span className="tab-new">WHAT-IF</span></button>
+        <button className={view === "demo" ? "tab-active" : ""} onClick={() => handleViewChange("demo")}><span className="tab-index">★</span>Demo Night<span className="tab-new tab-demo-tag">ESB</span></button>
         <span className="tab-rule"/>
         {(view === "events" || view === "metrics") && (
           <button type="button" className="drawer-active-badge" onClick={() => setDrawerOpen(true)}>
             {view === "events" ? "04 · Event Explorer" : "05 · Model Performance & SHAP"} ☰
           </button>
         )}
-        <span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span>
+        <span className="model-tag"><i/>{view === "demo" ? "MIDTOWN TLC BASELINE · EXIT SIM" : "LIGHTGBM · PRIMARY MODEL"}</span>
       </div>
 
-      {view === "rider" ? <RiderView onSimulatePreset={handleSimulatePreset}/> : view === "driver" ? <DriverView onSimulatePreset={handleSimulatePreset}/> : view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
+      {view === "rider" ? <RiderView onSimulatePreset={handleSimulatePreset}/> : view === "driver" ? <DriverView onSimulatePreset={handleSimulatePreset}/> : view === "demo" ? <DemoNightView/> : view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
         <section className="control-bar">
           <div className="venue-switch" role="group" aria-label="Venue selector"><button className={venueId === 93 ? "venue-selected" : ""} onClick={() => handleVenue(93)}><span className="venue-pip pip-citi"/>Citi Field</button><button className={venueId === 181 ? "venue-selected" : ""} onClick={() => handleVenue(181)}><span className="venue-pip pip-barclays"/>Barclays Center</button></div>
           <div className="filter-divider"/>
@@ -885,4 +1257,12 @@ export default function DashboardPage() {
       <SiteFooter />
     </div>
   </main>;
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={null}>
+      <DashboardContent />
+    </Suspense>
+  );
 }

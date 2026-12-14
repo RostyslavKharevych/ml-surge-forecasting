@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clampAttendanceForVenue, formatClock, formatDate, formatOffset } from "@/lib/contracts";
 import {
   formatCurrency,
+  getEgressWindowSummary,
   HistoryPayload,
   ScenarioPresetPayload,
   useShowcaseData,
@@ -36,6 +37,10 @@ export default function RiderView({ onSimulatePreset }: RiderViewProps) {
   }, []);
 
   const ev = activeShowcase?.event ?? null;
+  const egress = useMemo(
+    () => (activeShowcase ? getEgressWindowSummary(activeShowcase) : null),
+    [activeShowcase],
+  );
 
   // Compute Best Spillover Walk Savings across the event egress window from history.json when available
   const spilloverKpi = useMemo(() => {
@@ -207,21 +212,28 @@ export default function RiderView({ onSimulatePreset }: RiderViewProps) {
 
             <div className="ov-lens-kpis">
               <article className="metric-card metric-lime">
-                <span className="metric-label">PEAK FARE MULTIPLIER</span>
+                <span className="metric-label">PEAK 15-MIN FARE</span>
                 <strong>
-                  {(ev.peak_fare / Math.max(0.01, ev.baseline_fare)).toFixed(2)}×
+                  {egress
+                    ? `${egress.peakFareMultiplier.toFixed(2)}× · ${formatCurrency(egress.peakFarePoint.avg_fare)}`
+                    : `${(ev.peak_fare / Math.max(0.01, ev.baseline_fare)).toFixed(2)}× · ${formatCurrency(ev.peak_fare)}`}
                 </strong>
                 <span className="metric-detail">
-                  {formatCurrency(ev.baseline_fare)} baseline → {formatCurrency(ev.peak_fare)} at peak egress
+                  {egress
+                    ? `${formatCurrency(egress.peakFareBaseline)} baseline → ${formatCurrency(egress.peakFarePoint.avg_fare)} at ${formatClock(egress.peakFarePoint.ts)}`
+                    : `${formatCurrency(ev.baseline_fare)} baseline → ${formatCurrency(ev.peak_fare)} at peak egress`}
                 </span>
               </article>
               <article className="metric-card">
                 <span className="metric-label">COOL-DOWN DROP WINDOW</span>
                 <strong>
-                  -{ev.cooldown_drop_pct}% by {formatClock(ev.cooldown_ts)}
+                  -{egress ? egress.cooldownDropPct : ev.cooldown_drop_pct}% by{" "}
+                  {formatClock(egress ? egress.cooldownFarePoint.ts : ev.cooldown_ts)}
                 </strong>
                 <span className="metric-detail">
-                  waiting past peak drops fare to {formatCurrency(ev.cooldown_fare)}
+                  waiting past{" "}
+                  {egress ? `${formatClock(egress.peakFarePoint.ts)} peak` : "peak"} drops fare to{" "}
+                  {formatCurrency(egress ? egress.cooldownFarePoint.avg_fare : ev.cooldown_fare)}
                 </span>
               </article>
               <article className="metric-card">

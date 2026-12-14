@@ -384,7 +384,12 @@ export default function EgressZoneMap({
       }
 
       const roleLabel = isPrimary ? "Front Door (Core)" : "Spillover Walk Zone";
-      const fareText = fare === null ? "Fare unavailable" : `${formatCurrency(fare)} avg fare`;
+      const fareText =
+        fare === null
+          ? "Fare unavailable"
+          : mode === "driver"
+            ? `${formatCurrency(fare)} est. rider fare`
+            : `${formatCurrency(fare)} avg fare`;
       const savingsText =
         !isPrimary && fare !== null && coreFareNow !== null
           ? coreFareNow > fare
@@ -490,7 +495,7 @@ export default function EgressZoneMap({
               Zone {hottestDriverZone.properties.zone_id} ({hottestDriverZone.properties.name}):{" "}
               <b>~{Math.round(hottestCount)} pickups/15m</b>
               {currentInterp.fares[String(hottestDriverZone.properties.zone_id)] != null
-                ? ` · est. ${formatCurrency(currentInterp.fares[String(hottestDriverZone.properties.zone_id)])} fare`
+                ? ` · est. ${formatCurrency(currentInterp.fares[String(hottestDriverZone.properties.zone_id)])} rider fare`
                 : ""}
             </span>
           </div>
@@ -589,7 +594,7 @@ export default function EgressZoneMap({
             <tr>
               <th>ZONE</th>
               <th>WALK CONTEXT</th>
-              <th>AVG FARE</th>
+              <th>{mode === "driver" ? "EST. RIDER FARE" : "AVG FARE"}</th>
               <th>VS. FRONT DOOR</th>
               <th>PICKUPS / 15M</th>
             </tr>

@@ -256,3 +256,29 @@ a.drawer-item{text-decoration:none;color:inherit}
   .history-map-frame,.rider-map-panel .history-map-frame{height:240px}
 }
 .sim-samples{flex-wrap:wrap;margin-top:14px}
+
+.demand-chart-interactive{cursor:crosshair;touch-action:pan-y;user-select:none}
+.explorer-chart-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.explorer-chart-head .section-label{flex:1 1 220px}
+.explorer-metric-toggle{flex:0 0 auto}
+@media(max-width:640px){.explorer-metric-toggle{width:100%}.explorer-metric-toggle button{flex:1;padding:6px 8px;font-size:10px}}
+
+/* Demo Night Egress standalone showcase styles */
+.topbar-demo-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border:1px solid #c9dfb0;border-radius:999px;background:#eef6e4;color:#2e4a18;font:700 11px var(--mono);letter-spacing:.04em;cursor:pointer;white-space:nowrap;transition:.15s}
+.topbar-demo-pill:hover{background:#e1f0ce;border-color:#8cb84d;color:#1d330e}
+.topbar-demo-pill-active{background:#243128;border-color:#243128;color:#fff}
+.topbar-demo-pill-active:hover{background:#344739;border-color:#344739;color:#fff}
+.demo-pill-dot{width:6px;height:6px;border-radius:50%;background:#79aa3f;flex:none}
+.topbar-demo-pill-active .demo-pill-dot{background:#c6f27b}
+.tab-demo-tag{background:#243128;color:#c6f27b}
+.demo-special-badge{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:6px 11px;margin-bottom:10px;border:1px solid #cfe1b9;border-radius:999px;background:#f0f7e7;color:#3d5f21;font:600 10px/1.35 var(--mono);letter-spacing:.06em;text-transform:uppercase}
+.demo-special-badge span:last-child{min-width:0;overflow-wrap:anywhere}
+.demo-controls-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:14px;width:100%;align-items:center}
+.demo-attendance-card{display:flex;flex-direction:column;min-width:0}
+.demo-attendance-range{width:100%;height:28px;margin:2px 0;accent-color:#709a39;cursor:pointer}
+.demo-metric-col{display:flex;flex-direction:column;gap:8px;align-items:flex-end;min-width:0}
+.demo-metric-label{font:9px var(--mono);letter-spacing:.07em;color:#828d82}
+.demo-footnote{border-top:1px solid #edf0ec;padding-top:12px;color:#788379;font-size:11px;line-height:1.6}
+.demo-footnote code{font:10px var(--mono);background:#f3f5f1;padding:2px 5px;border-radius:3px;color:#3a493c}
+@media(max-width:900px){.demo-controls-row{grid-template-columns:1fr}.demo-metric-col{align-items:stretch}}
+@media(max-width:640px){.topbar-demo-pill{min-height:40px;height:40px;padding:0 10px;font-size:10px;gap:5px}.topbar-team-pill{min-height:40px;height:40px;padding:0 10px;font-size:10px}.drawer-toggle{min-width:40px;min-height:40px;width:40px;height:40px}.demo-special-badge{border-radius:8px;font-size:9px;padding:6px 9px}.demo-attendance-range{min-height:38px;height:38px}}
