@@ -7,6 +7,7 @@ import MetricsPanel from "./metrics-panel";
 import HistoryMap from "./history-map";
 import RiderView from "./rider-view";
 import DriverView from "./driver-view";
+import DemoNightView from "./demo-night-view";
 import EgressZoneMap from "./egress-zone-map";
 import SiteFooter from "./site-footer";
 import {
@@ -34,13 +35,14 @@ import {
   VENUES,
 } from "@/lib/contracts";
 
-type View = "rider" | "driver" | "simulate" | "events" | "metrics";
+type View = "rider" | "driver" | "simulate" | "demo" | "events" | "metrics";
 type ExplorerMetric = "demand" | "fare" | "pay";
 
 const VIEW_TO_PARAM: Record<View, string> = {
   rider: "rider",
   driver: "driver",
   simulate: "simulate",
+  demo: "demo-night",
   events: "events",
   metrics: "performance",
 };
@@ -50,6 +52,9 @@ function parseViewParam(raw: string | null): View | null {
   const value = raw.toLowerCase();
   if (value === "rider" || value === "driver" || value === "simulate" || value === "events") {
     return value;
+  }
+  if (value === "demo" || value === "demo-night" || value === "demo_night") {
+    return "demo";
   }
   if (value === "performance" || value === "metrics") {
     return "metrics";
@@ -1050,15 +1055,9 @@ function DashboardContent() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const param = new URLSearchParams(window.location.search).get("view");
-    if (
-      param === "rider" ||
-      param === "driver" ||
-      param === "simulate" ||
-      param === "events" ||
-      param === "metrics"
-    ) {
-      setView(param);
+    const parsed = parseViewParam(new URLSearchParams(window.location.search).get("view"));
+    if (parsed) {
+      setView(parsed);
     }
   }, []);
 
@@ -1118,6 +1117,15 @@ function DashboardContent() {
       <div className="topbar-right">
         <span className="topbar-date">NYC · 2025 HOLDOUT</span>
         <div className="avatar">SE</div>
+        <button
+          type="button"
+          className={`topbar-demo-pill${view === "demo" ? " topbar-demo-pill-active" : ""}`}
+          aria-pressed={view === "demo"}
+          onClick={() => handleViewChange("demo")}
+        >
+          <span className="demo-pill-dot" aria-hidden="true" />
+          Demo Night
+        </button>
         <Link href="/team" className="topbar-team-pill">
           Team
         </Link>
@@ -1149,6 +1157,14 @@ function DashboardContent() {
             </div>
             <button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={() => setDrawerOpen(false)}>
               <Icon name="close" size={18}/>
+            </button>
+          </div>
+
+          <div className="drawer-section">
+            <span className="drawer-label">TONIGHT&apos;S SHOWCASE</span>
+            <button type="button" className={view === "demo" ? "drawer-item drawer-item-active" : "drawer-item"} onClick={() => handleViewChange("demo")}>
+              <span className="tab-index">★</span>
+              <div><strong>Demo Night Egress</strong><small>Empire State Bldg (Zone 164) · Dec Mon baseline + 8:30 PM exit sim</small></div>
             </button>
           </div>
 
@@ -1195,7 +1211,10 @@ function DashboardContent() {
       {view === "rider" && (
         <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Forecast arena egress surges before doors open — see when fares spike and where to walk to pay less.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
       )}
-      {view !== "rider" && (
+      {view === "demo" && (
+        <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>CUNY TECH PREP · EMPIRE STATE BUILDING</div><h1>Know the <em>egress.</em></h1><p>Real December Monday Midtown South TLC baselines paired with tonight&apos;s interactive 8:30 PM exit wave at 350 Fifth Ave.</p></div><div className="hero-note"><span>ZONE 164</span><p>7:30 PM – 9:30 PM evening window<br/>9 × 15-min Midtown buckets.</p></div></section>
+      )}
+      {view !== "rider" && view !== "demo" && (
         <section className="hero-row hero-compact"><div><div className="eyebrow"><span className="eyebrow-dot"/>VENUE-SCALE FORECASTING</div><h1>Know the <em>egress.</em></h1><p>Advance 15-minute demand, fare, and driver-payout forecasts across Barclays Center and Citi Field.</p></div><div className="hero-note"><span>01 — 08</span><p>Eight 15-minute buckets<br/>from 30 min before to 90 min after event end.</p></div></section>
       )}
 
@@ -1203,16 +1222,17 @@ function DashboardContent() {
         <button className={view === "rider" ? "tab-active" : ""} onClick={() => handleViewChange("rider")}><span className="tab-index">01</span>Rider View</button>
         <button className={view === "driver" ? "tab-active" : ""} onClick={() => handleViewChange("driver")}><span className="tab-index">02</span>Driver View</button>
         <button className={view === "simulate" ? "tab-active" : ""} onClick={() => handleViewChange("simulate")}><span className="tab-index">03</span>Scenario Lab<span className="tab-new">WHAT-IF</span></button>
+        <button className={view === "demo" ? "tab-active" : ""} onClick={() => handleViewChange("demo")}><span className="tab-index">★</span>Demo Night<span className="tab-new tab-demo-tag">ESB</span></button>
         <span className="tab-rule"/>
         {(view === "events" || view === "metrics") && (
           <button type="button" className="drawer-active-badge" onClick={() => setDrawerOpen(true)}>
             {view === "events" ? "04 · Event Explorer" : "05 · Model Performance & SHAP"} ☰
           </button>
         )}
-        <span className="model-tag"><i/>LIGHTGBM · PRIMARY MODEL</span>
+        <span className="model-tag"><i/>{view === "demo" ? "MIDTOWN TLC BASELINE · EXIT SIM" : "LIGHTGBM · PRIMARY MODEL"}</span>
       </div>
 
-      {view === "rider" ? <RiderView onSimulatePreset={handleSimulatePreset}/> : view === "driver" ? <DriverView onSimulatePreset={handleSimulatePreset}/> : view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
+      {view === "rider" ? <RiderView onSimulatePreset={handleSimulatePreset}/> : view === "driver" ? <DriverView onSimulatePreset={handleSimulatePreset}/> : view === "demo" ? <DemoNightView/> : view === "metrics" ? <MetricsPanel/> : view === "events" ? <>
         <section className="control-bar">
           <div className="venue-switch" role="group" aria-label="Venue selector"><button className={venueId === 93 ? "venue-selected" : ""} onClick={() => handleVenue(93)}><span className="venue-pip pip-citi"/>Citi Field</button><button className={venueId === 181 ? "venue-selected" : ""} onClick={() => handleVenue(181)}><span className="venue-pip pip-barclays"/>Barclays Center</button></div>
           <div className="filter-divider"/>
