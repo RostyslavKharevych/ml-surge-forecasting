@@ -5,7 +5,7 @@ downloading only `fhvhv_tripdata_2025-12.parquet` to `data/raw/` if missing loca
 Filters trips for Mondays in December between 7:30 PM and 9:30 PM (9 x 15-minute buckets
 centered around the 8:30 PM Demo Night exit) originating in Zone 164 (Midtown South /
 Empire State Building, weight=1.0) and neighboring spillover zones (186 Penn Station /
-Madison Sq West [0.6], 100 Garment District [0.6], 170 Murray Hill [0.2]).
+Madison Sq West [0.4], 100 Garment District [0.4], 170 Murray Hill [0.2]).
 
 Exports a compact static JSON payload to `frontend/src/data/demo_night_egress.json`.
 """
@@ -38,28 +38,28 @@ ZONE_META: dict[int, dict[str, Any]] = {
         "weight": 1.0,
         "walk_note": "Empire State Building front door (350 Fifth Ave / 34th St)",
         "walk_minutes": 0,
-        "egress_share": 0.60,
+        "egress_share": 0.68,
         "fare_spillover_factor": 1.0,
     },
     186: {
         "zone_id": 186,
         "name": "Penn Station / Madison Sq West",
         "role": "spillover",
-        "weight": 0.6,
+        "weight": 0.4,
         "walk_note": "West along 34th St toward Penn Station (~4 min walk)",
         "walk_minutes": 4,
-        "egress_share": 0.18,
-        "fare_spillover_factor": 0.40,
+        "egress_share": 0.13,
+        "fare_spillover_factor": 0.28,
     },
     100: {
         "zone_id": 100,
         "name": "Garment District",
         "role": "spillover",
-        "weight": 0.6,
+        "weight": 0.4,
         "walk_note": "Northwest past 6th Ave / Herald Sq (~4 min walk)",
         "walk_minutes": 4,
-        "egress_share": 0.17,
-        "fare_spillover_factor": 0.40,
+        "egress_share": 0.13,
+        "fare_spillover_factor": 0.28,
     },
     170: {
         "zone_id": 170,
@@ -68,8 +68,8 @@ ZONE_META: dict[int, dict[str, Any]] = {
         "weight": 0.2,
         "walk_note": "East toward Park / Lexington Ave (~5 min walk)",
         "walk_minutes": 5,
-        "egress_share": 0.05,
-        "fare_spillover_factor": 0.15,
+        "egress_share": 0.06,
+        "fare_spillover_factor": 0.14,
     },
 }
 

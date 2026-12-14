@@ -3,7 +3,7 @@
 import "leaflet/dist/leaflet.css";
 import type * as Leaflet from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatCurrency, ZoneCollection, ZoneFeature } from "@/lib/showcase";
+import { formatCurrency, RADAR_MS_PER_MINUTE, ZoneCollection, ZoneFeature } from "@/lib/showcase";
 
 export const DEMO_MIN_OFFSET = -60; // 7:30 PM
 export const DEMO_MAX_OFFSET = 60; // 9:30 PM
@@ -46,23 +46,15 @@ export type ScaledDemoNightBucket = {
   zones: Record<string, ScaledZonePoint>;
 };
 
-export type InterpolatedDemoFrame = {
+type InterpolatedDemoFrame = {
   minuteOffset: number;
   clockLabel: string;
   offsetLabel: string;
-  waveIntensity: number;
-  baseline_pickups: number;
-  simulated_pickups: number;
-  delta_pickups: number;
-  baseline_fare: number;
-  simulated_fare: number;
-  baseline_pay: number;
-  simulated_pay: number;
   fareVelocityPerMin: number;
   zones: Record<string, ScaledZonePoint>;
 };
 
-export function formatDemoClock(minuteOffset: number): string {
+function formatDemoClock(minuteOffset: number): string {
   // Anchored to 8:30 PM (20 * 60 + 30 = 1230 mins)
   const totalMins = ((1230 + Math.round(minuteOffset)) % 1440 + 1440) % 1440;
   const hh = Math.floor(totalMins / 60);
@@ -72,13 +64,13 @@ export function formatDemoClock(minuteOffset: number): string {
   return `${h12}:${String(mm).padStart(2, "0")} ${suffix}`;
 }
 
-export function formatDemoOffsetTag(minuteOffset: number): string {
+function formatDemoOffsetTag(minuteOffset: number): string {
   const m = Math.round(minuteOffset);
   if (m === 0) return "8:30 PM Exit";
   return m > 0 ? `+${m}m post-exit` : `${m}m pre-exit`;
 }
 
-export function interpolateDemoFrame(
+function interpolateDemoFrame(
   buckets: ScaledDemoNightBucket[],
   zones: DemoNightZoneMeta[],
   minuteOffset: number,
@@ -109,8 +101,6 @@ export function interpolateDemoFrame(
     };
   }
 
-  const simulatedFare = lerp(b0.simulated_fare, b1.simulated_fare);
-  // Instantaneous 1-minute fare velocity across current 15-minute segment
   const segStart = clamped >= DEMO_MAX_OFFSET ? Math.max(0, buckets.length - 2) : i0;
   const segEnd = Math.min(buckets.length - 1, segStart + 1);
   const fareVelocityPerMin =
@@ -120,80 +110,9 @@ export function interpolateDemoFrame(
     minuteOffset: clamped,
     clockLabel: formatDemoClock(clamped),
     offsetLabel: formatDemoOffsetTag(clamped),
-    waveIntensity: lerp(b0.wave_intensity, b1.wave_intensity),
-    baseline_pickups: lerp(b0.baseline_pickups, b1.baseline_pickups),
-    simulated_pickups: lerp(b0.simulated_pickups, b1.simulated_pickups),
-    delta_pickups: lerp(b0.delta_pickups, b1.delta_pickups),
-    baseline_fare: lerp(b0.baseline_fare, b1.baseline_fare),
-    simulated_fare: simulatedFare,
-    baseline_pay: lerp(b0.baseline_pay, b1.baseline_pay),
-    simulated_pay: lerp(b0.simulated_pay, b1.simulated_pay),
     fareVelocityPerMin,
     zones: interpZones,
   };
-}
-
-export function DemoTimelineControls({
-  minuteOffset,
-  playing,
-  frame,
-  onTogglePlaying,
-  onScrubMinute,
-  ariaLabel = "Synced 1-minute Demo Night timeline scrubber",
-}: {
-  minuteOffset: number;
-  playing: boolean;
-  frame: InterpolatedDemoFrame;
-  onTogglePlaying: () => void;
-  onScrubMinute: (nextMinute: number) => void;
-  ariaLabel?: string;
-}) {
-  const vel = frame.fareVelocityPerMin;
-  const velocityBadge =
-    vel > 0.02
-      ? { text: `+$${vel.toFixed(2)}/min · Climbing`, cls: "radar-vel-up" }
-      : vel < -0.02
-        ? { text: `-$${Math.abs(vel).toFixed(2)}/min · Cooling down`, cls: "radar-vel-down" }
-        : { text: "$0.00/min · Steady", cls: "radar-vel-flat" };
-
-  return (
-    <div className="radar-controls">
-      <button
-        type="button"
-        className="radar-play-btn"
-        aria-label={playing ? "Pause Demo Night playback" : "Play Demo Night playback"}
-        onClick={onTogglePlaying}
-      >
-        {playing ? "⏸ Pause" : "▶ Play"}
-      </button>
-      <div className="radar-slider-col">
-        <div className="radar-slider-meta">
-          <strong>
-            {frame.clockLabel} · {frame.offsetLabel}
-          </strong>
-          <span className={`radar-vel-pill ${velocityBadge.cls}`}>{velocityBadge.text}</span>
-        </div>
-        <input
-          aria-label={ariaLabel}
-          type="range"
-          min={DEMO_MIN_OFFSET}
-          max={DEMO_MAX_OFFSET}
-          step={1}
-          value={minuteOffset}
-          onChange={(e) => onScrubMinute(Number(e.target.value))}
-        />
-        <div className="radar-ticks">
-          <span>7:30 PM</span>
-          <span>8:00 PM</span>
-          <span>
-            8:30 PM<span className="tick-end-suffix"> (Exit)</span>
-          </span>
-          <span>9:00 PM</span>
-          <span>9:30 PM</span>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 type DemoNightMapProps = {
@@ -203,11 +122,6 @@ type DemoNightMapProps = {
   coordinates: { lat: number; lon: number };
   zones: DemoNightZoneMeta[];
   buckets: ScaledDemoNightBucket[];
-  frame: InterpolatedDemoFrame;
-  minuteOffset: number;
-  playing: boolean;
-  onTogglePlaying: () => void;
-  onScrubMinute: (nextMinute: number) => void;
   mode: "rider" | "driver";
 };
 
@@ -234,16 +148,13 @@ export default function DemoNightMap({
   coordinates,
   zones,
   buckets,
-  frame,
-  minuteOffset,
-  playing,
-  onTogglePlaying,
-  onScrubMinute,
   mode,
 }: DemoNightMapProps) {
   const [features, setFeatures] = useState<ZoneFeature[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [minuteOffset, setMinuteOffset] = useState(DEMO_MIN_OFFSET);
+  const [playing, setPlaying] = useState(true);
   const [selectedZone, setSelectedZone] = useState<number | null>(null);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [panUnlocked, setPanUnlocked] = useState(false);
@@ -287,6 +198,20 @@ export default function DemoNightMap({
       active = false;
     };
   }, [attempt]);
+
+  // Auto-playing 1-minute spillover radar loop across 7:30 PM – 9:30 PM (4s per 30-minute span)
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setMinuteOffset((prev) => (prev >= DEMO_MAX_OFFSET ? DEMO_MIN_OFFSET : prev + 1));
+    }, RADAR_MS_PER_MINUTE);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
+  const frame = useMemo(
+    () => interpolateDemoFrame(buckets, zones, minuteOffset),
+    [buckets, zones, minuteOffset],
+  );
 
   const targetFeatures = useMemo(
     () => (features ? features.filter((f) => zoneIds.includes(f.properties.zone_id)) : []),
@@ -516,6 +441,14 @@ export default function DemoNightMap({
   const hottestZone = sortedZones[0] ?? null;
   const hottestPoint = hottestZone ? frame.zones[String(hottestZone.zone_id)] ?? null : null;
 
+  const vel = frame.fareVelocityPerMin;
+  const velocityBadge =
+    vel > 0.02
+      ? { text: `+$${vel.toFixed(2)}/min · Climbing`, cls: "radar-vel-up" }
+      : vel < -0.02
+        ? { text: `-$${Math.abs(vel).toFixed(2)}/min · Cooling down`, cls: "radar-vel-down" }
+        : { text: "$0.00/min · Steady", cls: "radar-vel-flat" };
+
   return (
     <div className="rider-map-panel">
       {mode === "rider" && cheapestSpillover && cheapestPoint && primaryFare !== null ? (
@@ -581,14 +514,46 @@ export default function DemoNightMap({
         )}
       </div>
 
-      <DemoTimelineControls
-        minuteOffset={minuteOffset}
-        playing={playing}
-        frame={frame}
-        onTogglePlaying={onTogglePlaying}
-        onScrubMinute={onScrubMinute}
-        ariaLabel="Demo Night zone map 1-minute timeline scrubber"
-      />
+      <div className="radar-controls">
+        <button
+          type="button"
+          className="radar-play-btn"
+          aria-label={playing ? "Pause map spillover playback" : "Play map spillover playback"}
+          onClick={() => setPlaying((p) => !p)}
+        >
+          {playing ? "⏸ Pause" : "▶ Play"}
+        </button>
+        <div className="radar-slider-col">
+          <div className="radar-slider-meta">
+            <strong>
+              {frame.clockLabel} · {frame.offsetLabel}
+            </strong>
+            <span className={`radar-vel-pill ${velocityBadge.cls}`}>{velocityBadge.text}</span>
+          </div>
+          <input
+            aria-label="Demo Night zone map 1-minute timeline scrubber"
+            type="range"
+            min={DEMO_MIN_OFFSET}
+            max={DEMO_MAX_OFFSET}
+            step={1}
+            value={minuteOffset}
+            onPointerDown={() => setPlaying(false)}
+            onChange={(e) => {
+              setPlaying(false);
+              setMinuteOffset(Number(e.target.value));
+            }}
+          />
+          <div className="radar-ticks">
+            <span>7:30 PM</span>
+            <span>8:00 PM</span>
+            <span>
+              8:30 PM<span className="tick-end-suffix"> (Exit)</span>
+            </span>
+            <span>9:00 PM</span>
+            <span>9:30 PM</span>
+          </div>
+        </div>
+      </div>
 
       <div className="map-legend">
         {mode === "rider" ? (
@@ -610,7 +575,7 @@ export default function DemoNightMap({
           </>
         )}
         <span className="legend-zone-box legend-primary" />Empire State Exit ({primaryZoneId} · w=1.0) <i />
-        <span className="legend-zone-box legend-spillover" />Spillover Zones (186 &amp; 100 · w=0.6, 170 · w=0.2)
+        <span className="legend-zone-box legend-spillover" />Spillover Zones (186 &amp; 100 · w=0.4, 170 · w=0.2)
       </div>
 
       <div className="table-scroll">
