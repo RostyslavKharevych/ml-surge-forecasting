@@ -1,10 +1,15 @@
 "use client";
 
-import { PointerEvent, useCallback, useMemo, useRef, useState } from "react";
+import { PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import rawDemoNightData from "@/src/data/demo_night_egress.json";
-import { computeZoomedYDomain, formatCurrency } from "@/lib/showcase";
+import { computeZoomedYDomain, formatCurrency, RADAR_MS_PER_MINUTE } from "@/lib/showcase";
 import DemoNightMap, {
+  DEMO_MAX_OFFSET,
+  DEMO_MIN_OFFSET,
   DemoNightZoneMeta,
+  DemoTimelineControls,
+  interpolateDemoFrame,
+  InterpolatedDemoFrame,
   ScaledDemoNightBucket,
   ScaledZonePoint,
 } from "./demo-night-map";
@@ -73,14 +78,23 @@ const DEMO_DATA = rawDemoNightData as RawDemoNightData;
 
 function DemoNightCurveChart({
   buckets,
+  zones,
   metric,
   lens,
+  minuteOffset,
+  syncedFrame,
+  onScrubMinute,
 }: {
   buckets: ScaledDemoNightBucket[];
+  zones: DemoNightZoneMeta[];
   metric: CurveMetric;
   lens: DemoLens;
+  minuteOffset: number;
+  syncedFrame: InterpolatedDemoFrame;
+  onScrubMinute: (nextMinute: number) => void;
 }) {
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [hoverMinute, setHoverMinute] = useState<number | null>(null);
+  const [dragging, setDragging] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const isCurrency = metric !== "demand";
@@ -101,12 +115,12 @@ function DemoNightCurveChart({
   const unitSuffix = metric === "pay" ? "/trip" : metric === "demand" ? " pickups" : "";
 
   const getBase = useCallback(
-    (b: ScaledDemoNightBucket) =>
+    (b: { baseline_fare: number; baseline_pay: number; baseline_pickups: number }) =>
       metric === "fare" ? b.baseline_fare : metric === "pay" ? b.baseline_pay : b.baseline_pickups,
     [metric],
   );
   const getSim = useCallback(
-    (b: ScaledDemoNightBucket) =>
+    (b: { simulated_fare: number; simulated_pay: number; simulated_pickups: number }) =>
       metric === "fare" ? b.simulated_fare : metric === "pay" ? b.simulated_pay : b.simulated_pickups,
     [metric],
   );
@@ -119,15 +133,23 @@ function DemoNightCurveChart({
   const padB = 38;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
+  const minuteSpan = DEMO_MAX_OFFSET - DEMO_MIN_OFFSET; // 120 mins (7:30 PM - 9:30 PM)
 
   const { yMin, yMax, ticks: yTicks } = useMemo(() => {
     const vals = buckets.flatMap((b) => [getBase(b), getSim(b)]);
     return computeZoomedYDomain(vals, { isCurrency, intervals: 4 });
   }, [buckets, getBase, getSim, isCurrency]);
 
-  const xAt = useCallback(
+  const xAtIdx = useCallback(
     (idx: number) => padL + (buckets.length <= 1 ? 0 : (idx * plotW) / (buckets.length - 1)),
     [buckets.length, plotW],
+  );
+  const xAtMinute = useCallback(
+    (min: number) => {
+      const clamped = Math.max(DEMO_MIN_OFFSET, Math.min(DEMO_MAX_OFFSET, min));
+      return padL + ((clamped - DEMO_MIN_OFFSET) / minuteSpan) * plotW;
+    },
+    [minuteSpan, plotW],
   );
   const yAt = useCallback(
     (val: number) => {
@@ -140,30 +162,30 @@ function DemoNightCurveChart({
   const basePath = useMemo(
     () =>
       buckets
-        .map((b, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(getBase(b)).toFixed(1)}`)
+        .map((b, i) => `${i === 0 ? "M" : "L"}${xAtIdx(i).toFixed(1)},${yAt(getBase(b)).toFixed(1)}`)
         .join(" "),
-    [buckets, xAt, yAt, getBase],
+    [buckets, xAtIdx, yAt, getBase],
   );
   const simPath = useMemo(
     () =>
       buckets
-        .map((b, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(getSim(b)).toFixed(1)}`)
+        .map((b, i) => `${i === 0 ? "M" : "L"}${xAtIdx(i).toFixed(1)},${yAt(getSim(b)).toFixed(1)}`)
         .join(" "),
-    [buckets, xAt, yAt, getSim],
+    [buckets, xAtIdx, yAt, getSim],
   );
   const bandPath = useMemo(() => {
     if (buckets.length < 2) return "";
     const topPts = buckets.map(
-      (b, i) => `${i === 0 ? "M" : "L"}${xAt(i).toFixed(1)},${yAt(getSim(b)).toFixed(1)}`,
+      (b, i) => `${i === 0 ? "M" : "L"}${xAtIdx(i).toFixed(1)},${yAt(getSim(b)).toFixed(1)}`,
     );
     const botPts = [...buckets]
       .reverse()
       .map((b, ri) => {
         const i = buckets.length - 1 - ri;
-        return `L${xAt(i).toFixed(1)},${yAt(getBase(b)).toFixed(1)}`;
+        return `L${xAtIdx(i).toFixed(1)},${yAt(getBase(b)).toFixed(1)}`;
       });
     return `${topPts.join(" ")} ${botPts.join(" ")} Z`;
-  }, [buckets, xAt, yAt, getBase, getSim]);
+  }, [buckets, xAtIdx, yAt, getBase, getSim]);
 
   const exitIdx = useMemo(() => buckets.findIndex((b) => b.mins_since_exit === 0), [buckets]);
   const stageIdx = useMemo(() => buckets.findIndex((b) => b.mins_since_exit === -15), [buckets]);
@@ -176,9 +198,9 @@ function DemoNightCurveChart({
     return last;
   }, [buckets]);
 
-  const updateHover = (clientX: number, clientY: number) => {
+  const clientToMinute = (clientX: number, clientY: number): number | null => {
     const svg = svgRef.current;
-    if (!svg || !buckets.length) return;
+    if (!svg) return null;
     const ctm = svg.getScreenCTM();
     let svgX: number;
     if (ctm) {
@@ -188,27 +210,63 @@ function DemoNightCurveChart({
       svgX = pt.matrixTransform(ctm.inverse()).x;
     } else {
       const rect = svg.getBoundingClientRect();
-      if (rect.width <= 0) return;
+      if (rect.width <= 0) return null;
       svgX = ((clientX - rect.left) / rect.width) * W;
     }
     const clamped = Math.max(padL, Math.min(W - padR, svgX));
-    const idx =
-      buckets.length <= 1 ? 0 : Math.round(((clamped - padL) / plotW) * (buckets.length - 1));
-    setHoverIdx(Math.max(0, Math.min(buckets.length - 1, idx)));
-  };
-
-  const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
-    if (e.pointerType === "touch") return;
-    updateHover(e.clientX, e.clientY);
+    const ratio = (clamped - padL) / plotW;
+    return Math.round(DEMO_MIN_OFFSET + ratio * minuteSpan);
   };
 
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
-    updateHover(e.clientX, e.clientY);
+    const min = clientToMinute(e.clientX, e.clientY);
+    if (min === null) return;
+    setDragging(true);
+    setHoverMinute(null);
+    onScrubMinute(min);
   };
 
+  const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    const min = clientToMinute(e.clientX, e.clientY);
+    if (min === null) return;
+    if (dragging) {
+      onScrubMinute(min);
+      return;
+    }
+    if (e.pointerType === "touch") return;
+    setHoverMinute(min);
+  };
+
+  const handlePointerUp = () => {
+    if (dragging) setDragging(false);
+  };
+
+  // Active cursor displays mouse hover preview if hovering, otherwise the live synced playhead!
+  const activeFrame = useMemo(() => {
+    if (hoverMinute !== null && !dragging) {
+      return interpolateDemoFrame(buckets, zones, hoverMinute);
+    }
+    return syncedFrame;
+  }, [hoverMinute, dragging, buckets, zones, syncedFrame]);
+
+  const activeMinute = hoverMinute !== null && !dragging ? hoverMinute : minuteOffset;
   const fmtVal = (v: number) => (isCurrency ? formatCurrency(v) : `${Math.round(v)}`);
-  const activePoint = hoverIdx !== null ? buckets[hoverIdx] ?? null : null;
   const gradId = `demoBand-${metric}`;
+
+  const cursorX = xAtMinute(activeMinute);
+  const cursorSim = getSim(activeFrame);
+  const cursorBase = getBase(activeFrame);
+  const cursorDiff = cursorSim - cursorBase;
+  const diffText = isCurrency
+    ? `${cursorDiff >= 0 ? "+" : "-"}${formatCurrency(Math.abs(cursorDiff))}`
+    : `${cursorDiff >= 0 ? "+" : ""}${Math.round(cursorDiff)}`;
+  const row1 = `Demo Night: ${fmtVal(cursorSim)}${unitSuffix} (${diffText})`;
+  const row2 = `Dec Mon Baseline: ${fmtVal(cursorBase)}${unitSuffix}`;
+  const tipW = Math.max(230, Math.round(Math.max(row1.length, row2.length) * 6.5 + 38));
+  const tipH = 66;
+  const placeLeft = cursorX + 14 + tipW > W - padR;
+  const tipX = placeLeft ? Math.max(padL + 4, cursorX - tipW - 14) : cursorX + 14;
+  const tipY = padT + 20;
 
   return (
     <div>
@@ -232,11 +290,14 @@ function DemoNightCurveChart({
           className="ov-timeline-svg"
           viewBox={`0 0 ${W} ${H}`}
           role="img"
-          aria-label={`Midtown South Zone 164 15-minute ${metric} curve for Demo Night`}
-          onPointerMove={handlePointerMove}
+          aria-label={`Midtown South Zone 164 7:30 PM to 9:30 PM ${metric} curve synced with playback`}
           onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           onPointerLeave={(e) => {
-            if (e.pointerType !== "touch") setHoverIdx(null);
+            setDragging(false);
+            if (e.pointerType !== "touch") setHoverMinute(null);
           }}
         >
           <defs>
@@ -261,9 +322,9 @@ function DemoNightCurveChart({
           {waveStartIdx >= 0 && waveEndIdx >= waveStartIdx && (
             <g>
               <rect
-                x={xAt(waveStartIdx)}
+                x={xAtIdx(waveStartIdx)}
                 y={padT}
-                width={Math.max(12, xAt(waveEndIdx) - xAt(waveStartIdx))}
+                width={Math.max(12, xAtIdx(waveEndIdx) - xAtIdx(waveStartIdx))}
                 height={plotH}
                 fill="rgba(140, 184, 77, 0.09)"
                 stroke="rgba(112, 154, 57, 0.35)"
@@ -271,7 +332,7 @@ function DemoNightCurveChart({
                 strokeDasharray="3 3"
               />
               <text
-                x={(xAt(waveStartIdx) + xAt(waveEndIdx)) / 2}
+                x={(xAtIdx(waveStartIdx) + xAtIdx(waveEndIdx)) / 2}
                 y={padT + 14}
                 textAnchor="middle"
                 className="ov-band-label"
@@ -284,8 +345,8 @@ function DemoNightCurveChart({
           {exitIdx >= 0 && (
             <g pointerEvents="none">
               <line
-                x1={xAt(exitIdx)}
-                x2={xAt(exitIdx)}
+                x1={xAtIdx(exitIdx)}
+                x2={xAtIdx(exitIdx)}
                 y1={padT + 18}
                 y2={padT + plotH}
                 stroke="#243128"
@@ -294,7 +355,7 @@ function DemoNightCurveChart({
                 strokeOpacity="0.55"
               />
               <text
-                x={xAt(exitIdx) + 5}
+                x={xAtIdx(exitIdx) + 5}
                 y={padT + plotH - 8}
                 fill="#546458"
                 style={{ fontSize: "9px", fontFamily: "var(--mono)", fontWeight: 700 }}
@@ -306,8 +367,8 @@ function DemoNightCurveChart({
 
           {lens === "driver" && stageIdx >= 0 && (
             <line
-              x1={xAt(stageIdx)}
-              x2={xAt(stageIdx)}
+              x1={xAtIdx(stageIdx)}
+              x2={xAtIdx(stageIdx)}
               y1={padT + 18}
               y2={padT + plotH}
               stroke="#d18f2b"
@@ -339,14 +400,13 @@ function DemoNightCurveChart({
           )}
 
           {buckets.map((b, i) => {
-            const cx = xAt(i);
-            const active = hoverIdx === i;
+            const cx = xAtIdx(i);
             return (
               <g key={b.slot}>
                 <circle
                   cx={cx}
                   cy={yAt(getBase(b))}
-                  r={active ? 4.4 : 3}
+                  r={3}
                   fill="#9ea89e"
                   stroke="#fff"
                   strokeWidth="1.4"
@@ -354,110 +414,101 @@ function DemoNightCurveChart({
                 <circle
                   cx={cx}
                   cy={yAt(getSim(b))}
-                  r={active ? 6 : 4.2}
+                  r={4}
                   fill="#fff"
                   stroke={lineColor}
-                  strokeWidth="2.2"
+                  strokeWidth="2.1"
                 />
-                {i % 2 === 0 && (
-                  <text x={cx} y={H - 11} textAnchor="middle" className="chart-axis">
-                    {b.label}
-                  </text>
-                )}
+                <text x={cx} y={H - 11} textAnchor="middle" className="chart-axis">
+                  {b.label}
+                </text>
               </g>
             );
           })}
 
-          {activePoint !== null && hoverIdx !== null && (() => {
-            const hx = xAt(hoverIdx);
-            const sv = getSim(activePoint);
-            const bv = getBase(activePoint);
-            const diff = sv - bv;
-            const diffText = isCurrency
-              ? `${diff >= 0 ? "+" : "-"}${formatCurrency(Math.abs(diff))}`
-              : `${diff >= 0 ? "+" : ""}${Math.round(diff)}`;
-            const row1 = `Demo Night: ${fmtVal(sv)}${unitSuffix} (${diffText})`;
-            const row2 = `Dec Mon Baseline: ${fmtVal(bv)}${unitSuffix}`;
-            const tipW = Math.max(230, Math.round(Math.max(row1.length, row2.length) * 6.5 + 38));
-            const tipH = 66;
-            const placeLeft = hx + 14 + tipW > W - padR;
-            const tipX = placeLeft ? Math.max(padL + 4, hx - tipW - 14) : hx + 14;
-            const tipY = padT + 20;
-
-            return (
-              <g pointerEvents="none">
-                <line
-                  x1={hx}
-                  x2={hx}
-                  y1={padT}
-                  y2={padT + plotH}
-                  stroke="#18221d"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 3"
-                  strokeOpacity="0.6"
-                />
-                <rect x={tipX} y={tipY} width={tipW} height={tipH} rx="6" fill="#18221d" fillOpacity="0.95" />
-                <text
-                  x={tipX + 12}
-                  y={tipY + 17}
-                  fill="#a8b8aa"
-                  style={{ fontSize: "9.5px", fontFamily: "var(--mono)" }}
-                >
-                  {`${activePoint.label} · ${
-                    activePoint.mins_since_exit === 0
-                      ? "8:30 PM Exit"
-                      : activePoint.mins_since_exit > 0
-                        ? `+${activePoint.mins_since_exit}m`
-                        : `${activePoint.mins_since_exit}m`
-                  }`}
-                </text>
-                <circle cx={tipX + 16} cy={tipY + 33} r="3.5" fill={lineColor} />
-                <text
-                  x={tipX + 26}
-                  y={tipY + 36.5}
-                  fill="#eef3ee"
-                  style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}
-                >
-                  {row1}
-                </text>
-                <circle cx={tipX + 16} cy={tipY + 52} r="3.5" fill="#9ea89e" />
-                <text
-                  x={tipX + 26}
-                  y={tipY + 55.5}
-                  fill="#eef3ee"
-                  style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}
-                >
-                  {row2}
-                </text>
-              </g>
-            );
-          })()}
+          {/* Synced 1-minute playhead cursor & live tooltip */}
+          <g pointerEvents="none">
+            <line
+              x1={cursorX}
+              x2={cursorX}
+              y1={padT}
+              y2={padT + plotH}
+              stroke="#18221d"
+              strokeWidth="1.4"
+              strokeDasharray="3 3"
+              strokeOpacity="0.65"
+            />
+            <circle
+              cx={cursorX}
+              cy={yAt(cursorBase)}
+              r="4.5"
+              fill="#9ea89e"
+              stroke="#fff"
+              strokeWidth="1.8"
+            />
+            <circle
+              cx={cursorX}
+              cy={yAt(cursorSim)}
+              r="6"
+              fill={lineColor}
+              stroke="#fff"
+              strokeWidth="2.2"
+            />
+            <rect
+              x={tipX}
+              y={tipY}
+              width={tipW}
+              height={tipH}
+              rx="6"
+              fill="#18221d"
+              fillOpacity="0.94"
+            />
+            <text
+              x={tipX + 12}
+              y={tipY + 17}
+              fill="#a8b8aa"
+              style={{ fontSize: "9.5px", fontFamily: "var(--mono)" }}
+            >
+              {`${activeFrame.clockLabel} · ${activeFrame.offsetLabel}`}
+            </text>
+            <circle cx={tipX + 16} cy={tipY + 33} r="3.5" fill={lineColor} />
+            <text
+              x={tipX + 26}
+              y={tipY + 36.5}
+              fill="#eef3ee"
+              style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}
+            >
+              {row1}
+            </text>
+            <circle cx={tipX + 16} cy={tipY + 52} r="3.5" fill="#9ea89e" />
+            <text
+              x={tipX + 26}
+              y={tipY + 55.5}
+              fill="#eef3ee"
+              style={{ fontSize: "10.5px", fontFamily: "var(--mono)" }}
+            >
+              {row2}
+            </text>
+          </g>
         </svg>
 
         <div className="ov-hover-readout">
-          {activePoint ? (
-            <>
-              <span>
-                <b>{activePoint.label}</b>
-              </span>
-              <span>
-                Pickups: <b>{Math.round(activePoint.simulated_pickups)}</b>{" "}
-                <small>(base {Math.round(activePoint.baseline_pickups)})</small>
-              </span>
-              <span>
-                Median Fare: <b>{formatCurrency(activePoint.simulated_fare)}</b>{" "}
-                <small>(base {formatCurrency(activePoint.baseline_fare)})</small>
-              </span>
-              <span>
-                Driver Pay: <b>{formatCurrency(activePoint.simulated_pay)}</b>{" "}
-                <small>(base {formatCurrency(activePoint.baseline_pay)})</small>
-              </span>
-            </>
-          ) : (
-            <span className="ov-hover-prompt">
-              Hover or tap across 6:30 PM – 10:30 PM to compare real December Monday Midtown TLC baselines against the simulated Demo Night exit curve.
-            </span>
-          )}
+          <span>
+            <b>{activeFrame.clockLabel}</b>{" "}
+            <small>({activeFrame.offsetLabel})</small>
+          </span>
+          <span>
+            Pickups: <b>{Math.round(activeFrame.simulated_pickups)}</b>{" "}
+            <small>(base {Math.round(activeFrame.baseline_pickups)})</small>
+          </span>
+          <span>
+            Median Fare: <b>{formatCurrency(activeFrame.simulated_fare)}</b>{" "}
+            <small>(base {formatCurrency(activeFrame.baseline_fare)})</small>
+          </span>
+          <span>
+            Driver Pay: <b>{formatCurrency(activeFrame.simulated_pay)}</b>{" "}
+            <small>(base {formatCurrency(activeFrame.baseline_pay)})</small>
+          </span>
         </div>
       </div>
     </div>
@@ -469,6 +520,26 @@ export default function DemoNightView() {
   const [lens, setLens] = useState<DemoLens>("rider");
   const [metric, setMetric] = useState<CurveMetric>("fare");
   const [attendance, setAttendance] = useState<number>(sim.reference_attendance);
+  const [minuteOffset, setMinuteOffset] = useState<number>(DEMO_MIN_OFFSET);
+  const [playing, setPlaying] = useState<boolean>(true);
+
+  // Synced auto-play loop across 7:30 PM – 9:30 PM (4s per 30-minute span, 1-minute steps)
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setMinuteOffset((prev) => (prev >= DEMO_MAX_OFFSET ? DEMO_MIN_OFFSET : prev + 1));
+    }, RADAR_MS_PER_MINUTE);
+    return () => window.clearInterval(id);
+  }, [playing]);
+
+  const handleTogglePlaying = useCallback(() => {
+    setPlaying((p) => !p);
+  }, []);
+
+  const handleScrubMinute = useCallback((nextMinute: number) => {
+    setPlaying(false);
+    setMinuteOffset(Math.max(DEMO_MIN_OFFSET, Math.min(DEMO_MAX_OFFSET, Math.round(nextMinute))));
+  }, []);
 
   const handleLensChange = (nextLens: DemoLens) => {
     setLens(nextLens);
@@ -531,6 +602,12 @@ export default function DemoNightView() {
     });
   }, [scale, sim.peak_fare_surge_at_ref, sim.driver_pay_passthrough, zones, meta.primary_zone_id]);
 
+  // Smooth 1-minute interpolated frame synced across chart, KPIs readout, and Leaflet map
+  const syncedFrame = useMemo(
+    () => interpolateDemoFrame(scaledBuckets, zones, minuteOffset),
+    [scaledBuckets, zones, minuteOffset],
+  );
+
   // Compute exit-window KPIs across 8:15 PM – 9:30 PM
   const kpis = useMemo(() => {
     const exitWindow = scaledBuckets.filter(
@@ -550,8 +627,8 @@ export default function DemoNightView() {
 
     const peakFareIdx = scaledBuckets.findIndex((b) => b.slot === peakFareBucket.slot);
     const coolCandidates = scaledBuckets.slice(
-      Math.min(scaledBuckets.length - 1, peakFareIdx + 2),
-      Math.min(scaledBuckets.length, peakFareIdx + 6),
+      Math.min(scaledBuckets.length - 1, peakFareIdx + 1),
+      scaledBuckets.length,
     );
     const coolBucket = coolCandidates.length
       ? coolCandidates.reduce((best, cur) =>
@@ -568,7 +645,6 @@ export default function DemoNightView() {
       ),
     );
 
-    // Best spillover walk zone at peak fare bucket
     const primaryAtPeak = peakFareBucket.zones[String(meta.primary_zone_id)];
     const spilloverCandidates = zones
       .filter((z) => z.zone_id !== meta.primary_zone_id)
@@ -703,7 +779,24 @@ export default function DemoNightView() {
           </div>
         </div>
 
-        <DemoNightCurveChart buckets={scaledBuckets} metric={metric} lens={lens} />
+        <DemoNightCurveChart
+          buckets={scaledBuckets}
+          zones={zones}
+          metric={metric}
+          lens={lens}
+          minuteOffset={minuteOffset}
+          syncedFrame={syncedFrame}
+          onScrubMinute={handleScrubMinute}
+        />
+
+        <DemoTimelineControls
+          minuteOffset={minuteOffset}
+          playing={playing}
+          frame={syncedFrame}
+          onTogglePlaying={handleTogglePlaying}
+          onScrubMinute={handleScrubMinute}
+          ariaLabel="Synced 1-minute Demo Night chart and map scrubber"
+        />
 
         {lens === "rider" ? (
           <div className="ov-lens-kpis">
@@ -790,6 +883,11 @@ export default function DemoNightView() {
           coordinates={meta.coordinates}
           zones={zones}
           buckets={scaledBuckets}
+          frame={syncedFrame}
+          minuteOffset={minuteOffset}
+          playing={playing}
+          onTogglePlaying={handleTogglePlaying}
+          onScrubMinute={handleScrubMinute}
           mode={lens}
         />
 
@@ -797,10 +895,10 @@ export default function DemoNightView() {
           <strong>Methodology:</strong> Historical Monday evening baseline computed from{" "}
           <code>{meta.tlc_source_file}</code> ({meta.monday_count} December Mondays:{" "}
           {meta.monday_dates.join(", ")}; {meta.total_clean_evening_trips.toLocaleString()} clean
-          HVFHV trips across Zones 164 [w=1.0], 186 [w=0.6], 100 [w=0.6], and 170 [w=0.2]). The{" "}
-          {meta.exit_label} Demo Night exit wave is a standalone client-side simulation layered on
-          top of real Midtown TLC baselines and does not modify the Barclays Center / Citi Field
-          LightGBM production pipeline.
+          HVFHV trips across Zones 164 [w=1.0], 186 [w=0.6], 100 [w=0.6], and 170 [w=0.2],{" "}
+          {meta.window_label}). The {meta.exit_label} Demo Night exit wave is a standalone
+          client-side simulation layered on top of real Midtown TLC baselines and does not modify
+          the Barclays Center / Citi Field LightGBM production pipeline.
         </div>
       </section>
     </div>

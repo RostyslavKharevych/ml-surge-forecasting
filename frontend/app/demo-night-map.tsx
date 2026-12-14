@@ -5,6 +5,9 @@ import type * as Leaflet from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCurrency, ZoneCollection, ZoneFeature } from "@/lib/showcase";
 
+export const DEMO_MIN_OFFSET = -60; // 7:30 PM
+export const DEMO_MAX_OFFSET = 60; // 9:30 PM
+
 export type DemoNightZoneMeta = {
   zone_id: number;
   name: string;
@@ -43,6 +46,156 @@ export type ScaledDemoNightBucket = {
   zones: Record<string, ScaledZonePoint>;
 };
 
+export type InterpolatedDemoFrame = {
+  minuteOffset: number;
+  clockLabel: string;
+  offsetLabel: string;
+  waveIntensity: number;
+  baseline_pickups: number;
+  simulated_pickups: number;
+  delta_pickups: number;
+  baseline_fare: number;
+  simulated_fare: number;
+  baseline_pay: number;
+  simulated_pay: number;
+  fareVelocityPerMin: number;
+  zones: Record<string, ScaledZonePoint>;
+};
+
+export function formatDemoClock(minuteOffset: number): string {
+  // Anchored to 8:30 PM (20 * 60 + 30 = 1230 mins)
+  const totalMins = ((1230 + Math.round(minuteOffset)) % 1440 + 1440) % 1440;
+  const hh = Math.floor(totalMins / 60);
+  const mm = totalMins % 60;
+  const suffix = hh >= 12 ? "PM" : "AM";
+  const h12 = hh % 12 || 12;
+  return `${h12}:${String(mm).padStart(2, "0")} ${suffix}`;
+}
+
+export function formatDemoOffsetTag(minuteOffset: number): string {
+  const m = Math.round(minuteOffset);
+  if (m === 0) return "8:30 PM Exit";
+  return m > 0 ? `+${m}m post-exit` : `${m}m pre-exit`;
+}
+
+export function interpolateDemoFrame(
+  buckets: ScaledDemoNightBucket[],
+  zones: DemoNightZoneMeta[],
+  minuteOffset: number,
+): InterpolatedDemoFrame {
+  const clamped = Math.max(DEMO_MIN_OFFSET, Math.min(DEMO_MAX_OFFSET, minuteOffset));
+  const rawIdx = (clamped - DEMO_MIN_OFFSET) / 15;
+  const i0 = Math.min(buckets.length - 1, Math.max(0, Math.floor(rawIdx)));
+  const i1 = Math.min(buckets.length - 1, i0 + 1);
+  const alpha = i0 === i1 ? 0 : Math.max(0, Math.min(1, rawIdx - i0));
+  const b0 = buckets[i0];
+  const b1 = buckets[i1];
+  const lerp = (a: number, b: number) => a + alpha * (b - a);
+
+  const interpZones: Record<string, ScaledZonePoint> = {};
+  for (const z of zones) {
+    const k = String(z.zone_id);
+    const z0 = b0.zones[k];
+    const z1 = b1.zones[k];
+    interpZones[k] = {
+      zone_id: z.zone_id,
+      baseline_pickups: lerp(z0.baseline_pickups, z1.baseline_pickups),
+      simulated_pickups: lerp(z0.simulated_pickups, z1.simulated_pickups),
+      delta_pickups: lerp(z0.delta_pickups, z1.delta_pickups),
+      baseline_fare: lerp(z0.baseline_fare, z1.baseline_fare),
+      simulated_fare: lerp(z0.simulated_fare, z1.simulated_fare),
+      baseline_pay: lerp(z0.baseline_pay, z1.baseline_pay),
+      simulated_pay: lerp(z0.simulated_pay, z1.simulated_pay),
+    };
+  }
+
+  const simulatedFare = lerp(b0.simulated_fare, b1.simulated_fare);
+  // Instantaneous 1-minute fare velocity across current 15-minute segment
+  const segStart = clamped >= DEMO_MAX_OFFSET ? Math.max(0, buckets.length - 2) : i0;
+  const segEnd = Math.min(buckets.length - 1, segStart + 1);
+  const fareVelocityPerMin =
+    segEnd > segStart ? (buckets[segEnd].simulated_fare - buckets[segStart].simulated_fare) / 15 : 0;
+
+  return {
+    minuteOffset: clamped,
+    clockLabel: formatDemoClock(clamped),
+    offsetLabel: formatDemoOffsetTag(clamped),
+    waveIntensity: lerp(b0.wave_intensity, b1.wave_intensity),
+    baseline_pickups: lerp(b0.baseline_pickups, b1.baseline_pickups),
+    simulated_pickups: lerp(b0.simulated_pickups, b1.simulated_pickups),
+    delta_pickups: lerp(b0.delta_pickups, b1.delta_pickups),
+    baseline_fare: lerp(b0.baseline_fare, b1.baseline_fare),
+    simulated_fare: simulatedFare,
+    baseline_pay: lerp(b0.baseline_pay, b1.baseline_pay),
+    simulated_pay: lerp(b0.simulated_pay, b1.simulated_pay),
+    fareVelocityPerMin,
+    zones: interpZones,
+  };
+}
+
+export function DemoTimelineControls({
+  minuteOffset,
+  playing,
+  frame,
+  onTogglePlaying,
+  onScrubMinute,
+  ariaLabel = "Synced 1-minute Demo Night timeline scrubber",
+}: {
+  minuteOffset: number;
+  playing: boolean;
+  frame: InterpolatedDemoFrame;
+  onTogglePlaying: () => void;
+  onScrubMinute: (nextMinute: number) => void;
+  ariaLabel?: string;
+}) {
+  const vel = frame.fareVelocityPerMin;
+  const velocityBadge =
+    vel > 0.02
+      ? { text: `+$${vel.toFixed(2)}/min · Climbing`, cls: "radar-vel-up" }
+      : vel < -0.02
+        ? { text: `-$${Math.abs(vel).toFixed(2)}/min · Cooling down`, cls: "radar-vel-down" }
+        : { text: "$0.00/min · Steady", cls: "radar-vel-flat" };
+
+  return (
+    <div className="radar-controls">
+      <button
+        type="button"
+        className="radar-play-btn"
+        aria-label={playing ? "Pause Demo Night playback" : "Play Demo Night playback"}
+        onClick={onTogglePlaying}
+      >
+        {playing ? "⏸ Pause" : "▶ Play"}
+      </button>
+      <div className="radar-slider-col">
+        <div className="radar-slider-meta">
+          <strong>
+            {frame.clockLabel} · {frame.offsetLabel}
+          </strong>
+          <span className={`radar-vel-pill ${velocityBadge.cls}`}>{velocityBadge.text}</span>
+        </div>
+        <input
+          aria-label={ariaLabel}
+          type="range"
+          min={DEMO_MIN_OFFSET}
+          max={DEMO_MAX_OFFSET}
+          step={1}
+          value={minuteOffset}
+          onChange={(e) => onScrubMinute(Number(e.target.value))}
+        />
+        <div className="radar-ticks">
+          <span>7:30 PM</span>
+          <span>8:00 PM</span>
+          <span>
+            8:30 PM<span className="tick-end-suffix"> (Exit)</span>
+          </span>
+          <span>9:00 PM</span>
+          <span>9:30 PM</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type DemoNightMapProps = {
   primaryZoneId: number;
   venueName: string;
@@ -50,6 +203,11 @@ type DemoNightMapProps = {
   coordinates: { lat: number; lon: number };
   zones: DemoNightZoneMeta[];
   buckets: ScaledDemoNightBucket[];
+  frame: InterpolatedDemoFrame;
+  minuteOffset: number;
+  playing: boolean;
+  onTogglePlaying: () => void;
+  onScrubMinute: (nextMinute: number) => void;
   mode: "rider" | "driver";
 };
 
@@ -69,11 +227,6 @@ const demandColor = (count: number | null, maxCount: number) => {
   return `hsl(${hue} 72% ${light}%)`;
 };
 
-function formatExitOffset(mins: number): string {
-  if (mins === 0) return "8:30 PM Exit";
-  return mins > 0 ? `+${mins}m post-exit` : `${mins}m pre-exit`;
-}
-
 export default function DemoNightMap({
   primaryZoneId,
   venueName,
@@ -81,18 +234,16 @@ export default function DemoNightMap({
   coordinates,
   zones,
   buckets,
+  frame,
+  minuteOffset,
+  playing,
+  onTogglePlaying,
+  onScrubMinute,
   mode,
 }: DemoNightMapProps) {
-  const defaultIdx = useMemo(() => {
-    const exitIdx = buckets.findIndex((b) => b.mins_since_exit === 0);
-    return exitIdx >= 0 ? exitIdx : 0;
-  }, [buckets]);
-
   const [features, setFeatures] = useState<ZoneFeature[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [bucketIdx, setBucketIdx] = useState(defaultIdx);
-  const [playing, setPlaying] = useState(false);
   const [selectedZone, setSelectedZone] = useState<number | null>(null);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [panUnlocked, setPanUnlocked] = useState(false);
@@ -137,14 +288,6 @@ export default function DemoNightMap({
     };
   }, [attempt]);
 
-  useEffect(() => {
-    if (!playing || buckets.length <= 1) return;
-    const id = window.setInterval(() => {
-      setBucketIdx((prev) => (prev >= buckets.length - 1 ? 0 : prev + 1));
-    }, 950);
-    return () => window.clearInterval(id);
-  }, [playing, buckets.length]);
-
   const targetFeatures = useMemo(
     () => (features ? features.filter((f) => zoneIds.includes(f.properties.zone_id)) : []),
     [features, zoneIds],
@@ -153,8 +296,6 @@ export default function DemoNightMap({
     () => (features ? features.filter((f) => !zoneIds.includes(f.properties.zone_id)) : []),
     [features, zoneIds],
   );
-
-  const activeBucket = buckets[bucketIdx] ?? buckets[0] ?? null;
 
   const { minFare, maxFare, maxCount } = useMemo(() => {
     const fares: number[] = [];
@@ -167,7 +308,7 @@ export default function DemoNightMap({
     }
     return {
       minFare: fares.length ? Math.min(...fares) : 18,
-      maxFare: fares.length ? Math.max(...fares) : 32,
+      maxFare: fares.length ? Math.max(...fares) : 34,
       maxCount: counts.length ? Math.max(1, ...counts) : 100,
     };
   }, [buckets]);
@@ -285,18 +426,18 @@ export default function DemoNightMap({
     }
   }, [isTouchDevice, panUnlocked, features]);
 
-  // Restyle Midtown polygons live when attendance, mode, or time bucket changes
+  // Smooth 1-minute polygon restyle without remounting Leaflet
   useEffect(() => {
     const layerGroup = targetLayerRef.current;
-    if (!layerGroup || !activeBucket) return;
-    const primaryFare = activeBucket.zones[String(primaryZoneId)]?.simulated_fare ?? null;
+    if (!layerGroup) return;
+    const primaryFare = frame.zones[String(primaryZoneId)]?.simulated_fare ?? null;
 
     layerGroup.eachLayer((layer) => {
       const pathLayer = layer as Leaflet.Path & { feature?: ZoneFeature };
       const feature = pathLayer.feature;
       if (!feature) return;
       const zid = feature.properties.zone_id;
-      const zp = activeBucket.zones[String(zid)];
+      const zp = frame.zones[String(zid)];
       const fare = zp?.simulated_fare ?? null;
       const count = zp?.simulated_pickups ?? null;
       const pay = zp?.simulated_pay ?? null;
@@ -339,7 +480,7 @@ export default function DemoNightMap({
         pathLayer.bindTooltip(tooltipHtml, { sticky: true, direction: "top" });
       }
     });
-  }, [activeBucket, primaryZoneId, minFare, maxFare, maxCount, selectedZone, mode, zoneMetaById]);
+  }, [frame, primaryZoneId, minFare, maxFare, maxCount, selectedZone, mode, zoneMetaById]);
 
   if (error) {
     return (
@@ -351,16 +492,16 @@ export default function DemoNightMap({
       </div>
     );
   }
-  if (!features || !activeBucket) {
+  if (!features) {
     return <div className="empty-curve"><p>Loading Empire State Building zone map…</p></div>;
   }
 
-  const primaryPoint = activeBucket.zones[String(primaryZoneId)] ?? null;
+  const primaryPoint = frame.zones[String(primaryZoneId)] ?? null;
   const primaryFare = primaryPoint?.simulated_fare ?? null;
 
   const sortedZones = [...zones].sort((a, b) => {
-    const za = activeBucket.zones[String(a.zone_id)];
-    const zb = activeBucket.zones[String(b.zone_id)];
+    const za = frame.zones[String(a.zone_id)];
+    const zb = frame.zones[String(b.zone_id)];
     if (mode === "driver") {
       return (zb?.simulated_pickups ?? -1) - (za?.simulated_pickups ?? -1);
     }
@@ -369,11 +510,11 @@ export default function DemoNightMap({
 
   const cheapestSpillover = sortedZones.find((z) => z.zone_id !== primaryZoneId) ?? null;
   const cheapestPoint = cheapestSpillover
-    ? activeBucket.zones[String(cheapestSpillover.zone_id)] ?? null
+    ? frame.zones[String(cheapestSpillover.zone_id)] ?? null
     : null;
 
   const hottestZone = sortedZones[0] ?? null;
-  const hottestPoint = hottestZone ? activeBucket.zones[String(hottestZone.zone_id)] ?? null : null;
+  const hottestPoint = hottestZone ? frame.zones[String(hottestZone.zone_id)] ?? null : null;
 
   return (
     <div className="rider-map-panel">
@@ -381,7 +522,7 @@ export default function DemoNightMap({
         <div className="radar-highlight-bar">
           <div>
             <strong>
-              CHEAPEST PICKUP ZONE · {activeBucket.label.toUpperCase()} ({formatExitOffset(activeBucket.mins_since_exit).toUpperCase()})
+              CHEAPEST PICKUP ZONE · {frame.clockLabel.toUpperCase()} ({frame.offsetLabel.toUpperCase()})
             </strong>
             <span>
               Zone {cheapestSpillover.zone_id} ({cheapestSpillover.name}):{" "}
@@ -404,7 +545,7 @@ export default function DemoNightMap({
         <div className="radar-highlight-bar">
           <div>
             <strong>
-              TOP PICKUP VOLUME ZONE · {activeBucket.label.toUpperCase()} ({formatExitOffset(activeBucket.mins_since_exit).toUpperCase()})
+              TOP PICKUP VOLUME ZONE · {frame.clockLabel.toUpperCase()} ({frame.offsetLabel.toUpperCase()})
             </strong>
             <span>
               Zone {hottestZone.zone_id} ({hottestZone.name}):{" "}
@@ -440,58 +581,14 @@ export default function DemoNightMap({
         )}
       </div>
 
-      <div className="radar-controls">
-        <button
-          type="button"
-          className="radar-play-btn"
-          aria-label={playing ? "Pause evening timeline" : "Play evening timeline"}
-          onClick={() => setPlaying((p) => !p)}
-        >
-          {playing ? "⏸ Pause" : "▶ Play"}
-        </button>
-        <div className="radar-slider-col">
-          <div className="radar-slider-meta">
-            <strong>
-              {activeBucket.label} · {formatExitOffset(activeBucket.mins_since_exit)}
-            </strong>
-            <span
-              className={`radar-vel-pill ${
-                activeBucket.wave_intensity > 0.5
-                  ? "radar-vel-up"
-                  : activeBucket.wave_intensity > 0
-                    ? "radar-vel-flat"
-                    : "radar-vel-down"
-              }`}
-            >
-              {activeBucket.wave_intensity > 0.5
-                ? "Peak Exit Wave"
-                : activeBucket.wave_intensity > 0
-                  ? "Exit Wave Active"
-                  : "Midtown Monday Baseline"}
-            </span>
-          </div>
-          <input
-            aria-label="Demo Night evening 15-minute bucket scrubber"
-            type="range"
-            min={0}
-            max={Math.max(0, buckets.length - 1)}
-            step={1}
-            value={bucketIdx}
-            onPointerDown={() => setPlaying(false)}
-            onChange={(e) => {
-              setPlaying(false);
-              setBucketIdx(Number(e.target.value));
-            }}
-          />
-          <div className="radar-ticks">
-            <span>6:30 PM</span>
-            <span>7:30 PM</span>
-            <span>8:30 PM<span className="tick-end-suffix"> (Exit)</span></span>
-            <span>9:30 PM</span>
-            <span>10:15 PM</span>
-          </div>
-        </div>
-      </div>
+      <DemoTimelineControls
+        minuteOffset={minuteOffset}
+        playing={playing}
+        frame={frame}
+        onTogglePlaying={onTogglePlaying}
+        onScrubMinute={onScrubMinute}
+        ariaLabel="Demo Night zone map 1-minute timeline scrubber"
+      />
 
       <div className="map-legend">
         {mode === "rider" ? (
@@ -531,7 +628,7 @@ export default function DemoNightMap({
           </thead>
           <tbody>
             {sortedZones.map((z) => {
-              const zp = activeBucket.zones[String(z.zone_id)];
+              const zp = frame.zones[String(z.zone_id)];
               const isPrimary = z.zone_id === primaryZoneId;
               const diff = zp && primaryFare !== null ? primaryFare - zp.simulated_fare : null;
               return (

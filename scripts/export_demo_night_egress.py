@@ -2,10 +2,10 @@
 
 Reads a December NYC TLC HVFHV Parquet file (prefers 2025-12, falls back to 2024-12),
 downloading only `fhvhv_tripdata_2025-12.parquet` to `data/raw/` if missing locally.
-Filters trips for Mondays in December between 6:30 PM and 10:30 PM (16 x 15-minute buckets)
-originating in Zone 164 (Midtown South / Empire State Building, weight=1.0) and neighboring
-spillover zones (186 Penn Station / Madison Sq West [0.6], 100 Garment District [0.6],
-170 Murray Hill [0.2]).
+Filters trips for Mondays in December between 7:30 PM and 9:30 PM (9 x 15-minute buckets
+centered around the 8:30 PM Demo Night exit) originating in Zone 164 (Midtown South /
+Empire State Building, weight=1.0) and neighboring spillover zones (186 Penn Station /
+Madison Sq West [0.6], 100 Garment District [0.6], 170 Murray Hill [0.2]).
 
 Exports a compact static JSON payload to `frontend/src/data/demo_night_egress.json`.
 """
@@ -73,12 +73,12 @@ ZONE_META: dict[int, dict[str, Any]] = {
     },
 }
 
-# 6:30 PM – 10:30 PM -> 16 fifteen-minute buckets (bin starts 18:30 .. 22:15)
+# 7:30 PM – 9:30 PM -> 9 fifteen-minute buckets (bin starts 19:30 .. 21:30, centered on 20:30 exit)
 SLOTS = [
     f"{hour:02d}:{minute:02d}"
-    for hour in range(18, 23)
+    for hour in range(19, 22)
     for minute in (0, 15, 30, 45)
-    if (hour, minute) >= (18, 30) and (hour, minute) < (22, 30)
+    if (hour, minute) >= (19, 30) and (hour, minute) <= (21, 30)
 ]
 
 EXIT_SLOT = "20:30"
@@ -208,7 +208,7 @@ def load_and_filter_midtown_mondays(parquet_path: Path, ym: str) -> tuple[pd.Dat
     df["anchor_ts"] = anchor_ts.loc[valid]
     print(f"  Retained {len(df):,} clean trips in {ym}")
 
-    # Filter to Mondays (dayofweek == 0) in 6:30 PM – 10:30 PM window
+    # Filter to Mondays (dayofweek == 0) in 7:30 PM – 9:30 PM window (9 x 15-min buckets)
     is_monday = df["anchor_ts"].dt.dayofweek == 0
     monday_df = df.loc[is_monday].copy()
     monday_dates = sorted(monday_df["anchor_ts"].dt.strftime("%Y-%m-%d").unique().tolist())
@@ -216,7 +216,7 @@ def load_and_filter_midtown_mondays(parquet_path: Path, ym: str) -> tuple[pd.Dat
     bin_ts = monday_df["anchor_ts"].dt.floor("15min")
     monday_df["slot"] = bin_ts.dt.strftime("%H:%M")
     window_df = monday_df[monday_df["slot"].isin(SLOTS)].copy()
-    print(f"  Filtered to {len(monday_dates)} Mondays ({', '.join(monday_dates)}), {len(window_df):,} evening trips (6:30–10:30 PM)")
+    print(f"  Filtered to {len(monday_dates)} Mondays ({', '.join(monday_dates)}), {len(window_df):,} evening trips (7:30–9:30 PM)")
     return window_df, monday_dates
 
 
@@ -328,7 +328,7 @@ def build_payload(window_df: pd.DataFrame, ym: str, monday_dates: list[str], sou
             "monday_dates": monday_dates,
             "monday_count": n_mondays,
             "total_clean_evening_trips": int(len(window_df)),
-            "window_label": "6:30 PM – 10:30 PM",
+            "window_label": "7:30 PM – 9:30 PM",
             "exit_slot": EXIT_SLOT,
             "exit_label": _format_clock(EXIT_SLOT),
             "badge": "DEMO NIGHT SPECIAL · Dec Monday Midtown TLC Baseline + Exit Simulation",
